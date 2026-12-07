@@ -8,7 +8,7 @@ Product: **Rivet Console** (rivetitops.com - Core Edition). Installer: per-user 
 |---|---|
 | `console/build/branding.json` | Single source for appId, product name, company, protocol scheme/name |
 | `console/build/electron-builder.config.js` | Full electron-builder config (reads branding.json and env) |
-| `console/build/icon.ico`, `icon.png` | PLACEHOLDER icons (blue square). Replace with real 256x256+ artwork |
+| `console/build/rivet-console.ico`, `icon-*.png`, `installer*.bmp` | Original Rivet Console artwork (GPL-3.0 with the project; regenerate with `draw.py`). Taskbar/Start menu/Add-Remove Programs/installer display: unverified until checked on Windows |
 | `console/build/verify-package.js` | Smoke test: dist/ and renderer/ inside app.asar; `app-update.yml` present/absent; **no dev/test hook** (no `devhooks` file, no `RIVET_CONSOLE_*` string in app.asar); **Electron fuse state read back from the exe** |
 | `console/build/test-config.js` | Tests for the signing/update guards (`npm run test:packaging`) |
 | `.github/workflows/windows-build.yml` | CI: `unsigned` job (all triggers, no secrets) and `signed` job (main/tags only, environment-gated) |
