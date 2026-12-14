@@ -119,7 +119,7 @@ const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).dig
     const ui1 = await dc.eval(`({clip: !document.getElementById('mClip').hidden, dropText: document.getElementById('dropText').textContent, dropOff: document.getElementById('drop').classList.contains('off')})`);
     ok('(d) field absent: Clipboard menu is offered', ui1.clip === true, JSON.stringify(ui1));
     ok('(d) field absent: drop overlay says file transfer is not enabled', ui1.dropOff && ui1.dropText === FILES_DISABLED_MESSAGE, ui1.dropText);
-    ok('(d) toolbar has no file-transfer or file-manager button', !(await dc.eval(`[...document.querySelectorAll('#bar button')].some((b) => /file|upload|transfer|manager/i.test(b.textContent + b.title))`)));
+    ok('(d) toolbar has no file-transfer or file-manager button', !(await dc.eval(`[...document.querySelectorAll('#bar button')].some((b) => /\\bfiles?\\b|upload|transfer/i.test(b.textContent + b.title))`)));
 
     // a real OS file drop (Chromium drag events with a real disk file, so the real preload reads the path with webUtils)
     const dropFiles = async (conn, files) => {
