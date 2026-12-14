@@ -75,6 +75,8 @@ let shownFps = -1, shownState = '';
 setInterval(() => { fps = frames; frames = 0; if (fps !== shownFps || state !== shownState) { shownFps = fps; shownState = state; setTitle(); } }, 1000);
 
 // ---- overlay / status -----------------------------------------------------------------------------------------
+const KVM_DIED = /KVM child process has unexpectedly exited/i;
+const KVM_DIED_HELP = 'The device could not start its screen helper, so there is no picture. On a Linux device this almost always means a Wayland desktop session: the screen helper needs X11 (log in to an X11/Xorg desktop on the device, such as XFCE, MATE or Cinnamon; Ubuntu 25.10 and newer have no Xorg GNOME session). On Windows, check that someone is signed in and the screen is not locked. Terminal and Files do not need the screen helper and still work.';
 function overlay(text, retry) { $('overlay').hidden = !text; $('ovText').textContent = text || ''; $('bRetry').hidden = !retry; if (!text || !/^Disconnected/.test(text)) $('ovSummary').hidden = true; }
 let toastT;
 function toast(text, err) { const t = $('toast'); t.textContent = text; t.className = err ? 'err' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, err ? 9000 : 3500); }
@@ -138,7 +140,11 @@ api.onEvent((ev) => {
       break;
     }
     case 'rtt': rttMs = Number(ev.ms); renderRtt(); break;
-    case 'message': status(ev.text); break;
+    case 'message':
+      status(ev.text, KVM_DIED.test(ev.text || ''));
+      // The device's screen helper died before sending any picture: say why, instead of "Waiting for the first frame" forever.
+      if (KVM_DIED.test(ev.text || '') && !remoteW) overlay(KVM_DIED_HELP);
+      break;
     case 'consent': overlay(ev.text || 'Waiting for the user at the device to accept the connection...'); break;
     case 'inputlock': $('bLock').setAttribute('aria-pressed', String(!!ev.locked)); break;
     case 'viewonly': setViewOnly(ev.on, ev.forced); break;
