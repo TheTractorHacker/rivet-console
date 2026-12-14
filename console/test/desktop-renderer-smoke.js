@@ -32,7 +32,16 @@ app.whenReady().then(async () => {
   check('no script errors at load', errs.length === 0, errs);
   check('remembered view is applied from ready()', await js(`document.getElementById('sFit').value==='125' && document.getElementById('cSwap').checked && document.getElementById('sPreset').value==='sharp' && document.getElementById('rQ').value==='75' && document.getElementById('sE').value==='4' && document.getElementById('sT').value==='33'`));
   check('initial: connecting pill, timer hidden, clipboard indicator on', await js(`document.getElementById('conn').dataset.state==='connecting' && document.getElementById('timer').hidden && /Clipboard sync: on/.test(document.getElementById('bClipInd').textContent)`));
+  // screen helper died before any picture (e.g. Linux Wayland): the overlay must explain, not say "Waiting for the first frame" forever
+  await emit({ t: 'state', state: 'connected' });
+  check('connected with no picture yet: waits for the first frame', await js(`/first frame/.test(document.getElementById('ovText').textContent)`));
+  await emit({ t: 'message', text: 'KVM Child process has unexpectedly exited' });
+  check('KVM helper died: overlay explains Wayland/X11 and that Terminal and Files still work', await js(`(()=>{const o=document.getElementById('overlay'),t=document.getElementById('ovText').textContent;return !o.hidden && /Wayland/.test(t) && /X11/.test(t) && /Terminal and Files/.test(t)})()`));
+  check('...and the status line shows the error in red', await js(`document.getElementById('status').className==='err' && /KVM Child process/.test(document.getElementById('status').textContent)`));
+  await emit({ t: 'message', text: 'Some other notice' });
+  check('an unrelated message does not replace the explanation', await js(`/Wayland/.test(document.getElementById('ovText').textContent)`));
   await emit({ t: 'state', state: 'connected' }); await emit({ t: 'screen', w: 800, h: 600 }); await sleep(1300);
+  check('a picture arriving clears the explanation', await js(`document.getElementById('overlay').hidden`));
   check('connected: pill green state text, timer visible and ticking', await js(`document.getElementById('conn').dataset.state==='connected' && !document.getElementById('timer').hidden && /^\\d\\d:\\d\\d$/.test(document.getElementById('timer').textContent) && document.getElementById('timer').textContent!=='00:00'`));
   check('title keeps the Connected format', await js(`/LAB-PC Connected/.test(document.title)`), await js('document.title'));
 
