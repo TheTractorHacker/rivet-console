@@ -41,6 +41,9 @@ app.whenReady().then(async () => {
   await emit({ t: 'message', text: 'Some other notice' });
   check('an unrelated message does not replace the explanation', await js(`/Wayland/.test(document.getElementById('ovText').textContent)`));
   await emit({ t: 'state', state: 'connected' }); await emit({ t: 'screen', w: 800, h: 600 }); await sleep(1300);
+  await js(`document.getElementById('bView').focus(); document.getElementById('bView').click()`); await sleep(50);
+  check('after a plain toolbar button the keyboard is back on the remote screen', await js(`document.activeElement===document.getElementById('cv')`), await js(`document.activeElement.id`));
+  await js(`document.getElementById('bView').click()`); await sleep(50); // toggle view-only back
   check('a picture arriving clears the explanation', await js(`document.getElementById('overlay').hidden`));
   check('connected: pill green state text, timer visible and ticking', await js(`document.getElementById('conn').dataset.state==='connected' && !document.getElementById('timer').hidden && /^\\d\\d:\\d\\d$/.test(document.getElementById('timer').textContent) && document.getElementById('timer').textContent!=='00:00'`));
   check('title keeps the Connected format', await js(`/LAB-PC Connected/.test(document.title)`), await js('document.title'));
