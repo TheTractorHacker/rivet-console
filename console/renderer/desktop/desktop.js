@@ -232,6 +232,13 @@ clipAllowed = false; renderClipInd(); // until main says what this window may do
 const menus = [['bKeys', 'pKeys'], ['bClip', 'pClip'], ['bType', 'pType'], ['bKbd', 'pKbd'], ['bDet', 'pDet'], ['bSet', 'pSet'], ['bHelp', 'pHelp']];
 function hideMenus() { for (const [b, p] of menus) { $(p).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } }
 function closeMenus() { hideMenus(); cv.focus(); }
+// After a plain toolbar button (Ctrl+Alt+Del, View only, Fullscreen...) the keyboard goes back to the remote screen. Otherwise focus stays on the
+// button, keys are silently dropped (sendKey needs the canvas focused) and Space/Enter would press the button again. Menu openers keep focus for arrow-key navigation.
+$('bar').addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('button');
+  if (!b || menus.some(([id]) => id === b.id) || b.closest('.pop')) return;
+  setTimeout(() => { if (!b.disabled && document.activeElement === b) cv.focus(); }, 0);
+});
 for (const [b, p] of menus) $(b).onclick = (e) => { e.stopPropagation(); const open = $(p).hidden; hideMenus(); $(p).hidden = !open; $(b).setAttribute('aria-expanded', String(open)); if (open && p === 'pDet') renderDetails(); if (open && p === 'pType') $('tText').focus(); };
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) hideMenus(); });
 
