@@ -18,6 +18,7 @@
 
   const info = await window.term.info();
   if (info) document.title = info.title;
+  if (info && [1, 6, 8, 9].includes(info.protocol)) $('shell').value = String(info.protocol);
   let live = false, waiting = false;
 
   term.onData((d) => { if (live) window.term.input(d); });
@@ -68,6 +69,13 @@
     if (!r.ok) { setStatus('Could not connect: ' + r.error, ''); $('re').hidden = false; return; }
     live = true; if (!waiting) setStatus('Connected', 'on'); term.focus();
   }
+  // Switching shell type ends this session and opens a new one on the device with the chosen shell.
+  $('shell').addEventListener('change', async () => {
+    const want = Number($('shell').value);
+    const r = await window.term.setProtocol(want);
+    if (!r || !r.ok) return;
+    live = false; term.reset(); connect();
+  });
   $('re').addEventListener('click', () => { term.reset(); connect(); });
   window.addEventListener('beforeunload', () => { window.term.close(); });
   connect();

@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 // Narrow API for the terminal page only.
 contextBridge.exposeInMainWorld('term', {
   info: () => ipcRenderer.invoke('term:info'),
+  setProtocol: (p: number) => ipcRenderer.invoke('term:set-protocol', Number(p)),
   open: (cols: number, rows: number) => ipcRenderer.invoke('term:open', { cols, rows }),
   input: (s: string) => ipcRenderer.send('term:input', String(s)),
   resize: (cols: number, rows: number) => ipcRenderer.send('term:resize', { cols, rows }),
