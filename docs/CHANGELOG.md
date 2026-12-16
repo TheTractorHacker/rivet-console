@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-rc.4
+
+### Added since rc.3 (all Windows-unverified)
+- Real Rivet Console icon set: app, installer, uninstaller, installer header and sidebar (original artwork, GPL-3.0 with the project).
+- Terminal window: shell type selector (command shell or PowerShell, as admin or as the signed-in user), like MeshCentral's own Terminal menu. Switching opens a new session with that shell.
+- Remote desktop: when the device's screen helper dies before any picture (typical on Linux Wayland sessions) the window now explains why and what to do, instead of waiting for the first frame forever.
+- Remote desktop: the keyboard returns to the remote screen after a toolbar button, so typing is no longer silently dropped.
+- Setup guide: troubleshooting for "KVM Child process has unexpectedly exited" (Wayland; Ubuntu 25.10 and newer, including 26.04, have no Xorg session).
+
 
 Feature-parity pass against MeshCentral's own web session UI. The full comparison, with what was skipped and why, is `docs/FEATURE-PARITY.md`. All of it is Windows-unverified (built and tested on Linux). Contract v1.2, `capabilities` booleans and the policy gates are unchanged.
 
