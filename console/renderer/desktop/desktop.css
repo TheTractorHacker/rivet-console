@@ -51,3 +51,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 #pDet{min-width:300px}#detList{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 14px}#detList dt{color:#9aa4b2}#detList dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 #rtt{color:#9aa4b2;font-variant-numeric:tabular-nums}
 #ovSummary{color:#9aa4b2;font-size:13px;max-width:640px}#ovSummary[hidden]{display:none}
+
+#pClip{max-height:calc(100vh - 80px);overflow:auto;min-width:320px}
+#pClip details{border-top:1px solid #2c323b;padding-top:6px} #pClip summary{cursor:pointer;color:#cdd5df}
+#hist{display:flex;flex-direction:column;gap:4px;margin:6px 0;max-height:240px;overflow:auto}
+#hist .h{display:flex;gap:6px;align-items:center;padding:4px 6px;border:1px solid #2c323b;border-radius:6px;background:#161b22}
+#hist .h .p{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px} #hist .h .m{color:#9aa4b2;font-size:11px;white-space:nowrap}
+#hist .h button{padding:2px 8px;font-size:12px} #hist .none{color:#9aa4b2;font-size:12px;padding:4px}

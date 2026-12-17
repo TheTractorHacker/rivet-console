@@ -2,6 +2,11 @@
 
 ## 0.1.0-rc.4
 
+### Clipboard, files and images (Windows-unverified; details in `docs/CLIPBOARD.md`)
+- **Paste files or an image from this PC** (Ctrl+Alt+Shift+V, or Clipboard menu): copied files go through the drag-and-drop transfer path; a copied image arrives as a `Rivet-paste-<time>.png` file (MeshAgent's clipboard is text only, so an image cannot go on the device clipboard).
+- **Clean up text before sending**: trim, plain quotes/dashes, remove invisible characters, one line, line endings. Off by default, remembered.
+- **Clipboard history**: the last 10 texts, with Send and Copy. Memory only, pausable, clearable.
+
 ### Added since rc.3 (all Windows-unverified)
 - Real Rivet Console icon set: app, installer, uninstaller, installer header and sidebar (original artwork, GPL-3.0 with the project).
 - Terminal window: shell type selector (command shell or PowerShell, as admin or as the signed-in user), like MeshCentral's own Terminal menu. Switching opens a new session with that shell.

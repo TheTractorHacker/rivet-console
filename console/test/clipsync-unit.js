@@ -161,6 +161,25 @@ function world(o = {}) {
     assert.ok(!JSON.stringify(w.events).includes('secret'), 'no text in events');
     assert.strictEqual(hashText('a').length, 64);
   });
+  await t('transform: the device gets the cleaned text, the loop guard still keys on the original local text', async () => {
+    const w = world({ local: '  \u201Chi\u201D  ' }); w.deps.transform = (x) => x.trim().replace(/[\u201C\u201D]/g, '"');
+    w.sync.onFocus(); await sleep(80); assert.deepStrictEqual(w.sets, ['"hi"']);
+    w.sync.onFocus(); await sleep(80); assert.strictEqual(w.sets.length, 1, 'unchanged local text is not re-sent just because the cleaned text differs');
+  });
+  await t('transform that throws falls back to the original text', async () => {
+    const w = world({ local: 'plain' }); w.deps.transform = () => { throw new Error('boom'); };
+    w.sync.onFocus(); await sleep(80); assert.deepStrictEqual(w.sets, ['plain']);
+  });
+  await t('onText: told about a text that was sent (cleaned) and one that was received, not about failures', async () => {
+    const seen = []; const w = world({ local: 'out', device: 'in' }); w.deps.onText = (d, x) => seen.push([d, x]);
+    w.sync.onFocus(); await sleep(80); w.device = 'in'; await w.sync.getNow();
+    assert.deepStrictEqual(seen, [['send', 'out'], ['get', 'in']]);
+    const f = world({ local: 'nope' }); f.setFail = true; const seen2 = []; f.deps.onText = (d, x) => seen2.push([d, x]); await f.sync.sendNow(); assert.deepStrictEqual(seen2, []);
+  });
+  await t('onText that throws does not break the sync', async () => {
+    const w = world({ local: 'x' }); w.deps.onText = () => { throw new Error('history broke'); };
+    await w.sync.sendNow(); assert.deepStrictEqual(w.sets, ['x']); assert.ok(w.events.some((e) => e.dir === 'send' && e.ok && e.chars === 1));
+  });
   await t('source: clipsync.ts has no logging calls and no text in emit payloads', async () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'desktop', 'clipsync.ts'), 'utf8');
     assert.ok(!/console\.|log\(/.test(src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));

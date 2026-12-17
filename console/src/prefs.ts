@@ -6,7 +6,8 @@ import * as path from 'path';
 
 export interface Bounds { x: number; y: number; width: number; height: number }
 export interface SavedBounds extends Bounds { maximized?: boolean }
-interface PrefsFile { clipSync?: boolean; bounds?: Record<string, SavedBounds>; views?: Record<string, DeviceView> }
+import { ScrubOptions, sanitizeScrub, SCRUB_OFF } from './desktop/scrub';
+interface PrefsFile { clipSync?: boolean; clipScrub?: ScrubOptions; clipHistory?: boolean; bounds?: Record<string, SavedBounds>; views?: Record<string, DeviceView> }
 
 /** Remembered remote desktop view settings, per device. Display choices only: no credentials, no clipboard, no paths. */
 export interface DeviceView { preset: 'low' | 'bal' | 'sharp' | 'custom'; quality: number; scalePct: number; timer: number; type: 1 | 2 | 4; zoom: string; swapMouse: boolean; reverseWheel: boolean }
@@ -38,6 +39,13 @@ export class Prefs {
   /** Automatic clipboard sync. On unless the technician switched it off. */
   clipSync(): boolean { this.load(); return this.data.clipSync !== false; }
   setClipSync(on: boolean): void { this.load(); this.data.clipSync = !!on; this.save(); }
+
+  /** Text clean-up applied to what is sent to the device. All off unless the technician switched options on. */
+  clipScrub(): ScrubOptions { this.load(); return this.data.clipScrub ? sanitizeScrub(this.data.clipScrub) : { ...SCRUB_OFF }; }
+  setClipScrub(o: unknown): void { this.load(); this.data.clipScrub = sanitizeScrub(o); this.save(); }
+  /** In-memory clipboard history on/off (only the on/off choice is stored, never any history). */
+  clipHistory(): boolean { this.load(); return this.data.clipHistory !== false; }
+  setClipHistory(on: boolean): void { this.load(); this.data.clipHistory = !!on; this.save(); }
 
   getView(key: string): DeviceView | undefined { this.load(); const v = this.data.views?.[key]; return v ? sanitizeView(v) : undefined; }
   setView(key: string, v: unknown): void {

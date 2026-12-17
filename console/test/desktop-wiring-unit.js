@@ -134,6 +134,13 @@ const tmp = require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'rivet-w
     localClip = 'x'.repeat(5000); send(w, 'desktop:pasteType'); await sleep(30); assert.match(evs(w, 'clip').pop().error, /Too long/); assert.strictEqual(typed.length, 1);
     const v = await open({ viewOnly: true }); localClip = 'abc'; send(v, 'desktop:pasteType'); await sleep(30); assert.strictEqual(typed.length, 1); assert.match(evs(v, 'clip').pop().error, /View only/);
   });
+  await t('CLEAN-UP: Ctrl+Shift+V typing uses the chosen options (and says when nothing is left)', async () => {
+    const w = await open(); typed.length = 0;
+    send(w, 'desktop:clip:scrub', { trim: true, ascii: true, invisible: true, singleLine: true, eol: 'keep' });
+    localClip = '  \u201Cone\u201D\u200B\n two \n'; send(w, 'desktop:pasteType'); await sleep(30);
+    assert.deepStrictEqual(typed, ['"one" two']); assert.strictEqual(evs(w, 'typed').pop().chars, 9);
+    localClip = ' \u200B \u200B '; send(w, 'desktop:pasteType'); await sleep(30); assert.strictEqual(typed.length, 1); assert.match(evs(w, 'clip').pop().error, /Nothing left|no text/);
+  });
   await t('DISCONNECT: the toolbar button closes the window', async () => { const w = await open(); send(w, 'desktop:disconnect'); assert.strictEqual(w.destroyed, true); });
   await t('BOUNDS: saved on close, restored on the next open, unplugged-monitor positions are pulled back', async () => {
     const id = NODE + 'B'; const r = desk.openWindow(id, 'PC', { client: { id: 'cl' } }); r.window.normal = { x: 300, y: 200, width: 1000, height: 650 }; r.window.close();
