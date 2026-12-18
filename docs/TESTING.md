@@ -106,3 +106,37 @@ All unverified on Windows. Automated coverage on Linux: `test/clipsync-smooth-un
 | H11 | Sync off (Ctrl+Alt+Shift+C), copy locally, Ctrl+V on the device | Old device text pastes; nothing is sent |
 | H12 | View only on, copy locally | Nothing is sent; toolbar unchanged |
 | H13 | Right-click > Copy in a device application, then Ctrl+V locally | Not detected by design (see `docs/CLIPBOARD.md` known limits); it arrives when you leave the window. Record whether that is acceptable |
+
+## I. Paste files / image, clean-up and history (Windows, rc.4 build)
+All unverified on Windows. Automated coverage on Linux: `test/clipplus-unit.js`, `test/clipplus-electron.js`, `test/clipsync-unit.js`, `test/desktop-renderer-smoke.js`. Details: `docs/CLIPBOARD.md`.
+| # | Step | Expect |
+|---|---|---|
+| I1 | In Explorer copy one file (Ctrl+C). In the session press Ctrl+Alt+Shift+V | The file appears in the transfer list and lands in the destination shown (Public Desktop on Windows); the shortcut is not typed on the device |
+| I2 | Copy 3 files and a folder in Explorer, then Clipboard > Paste files or image | All are queued; the folder arrives with its contents. Note whether a multi-file copy works (the `CF_HDROP` check) |
+| I3 | Take a screenshot (Win+Shift+S), then Ctrl+Alt+Shift+V | `Rivet-paste-<date>-<time>.png` arrives and opens as the screenshot |
+| I4 | Copy text only, then Ctrl+Alt+Shift+V | A message says the clipboard has no file or image; nothing is sent |
+| I5 | Copy a file from a network share or OneDrive (online-only) and paste | Either it sends or the message says why; it must not hang the window. Record what happens |
+| I6 | With file transfer disabled for the session (Rivet policy), press Ctrl+Alt+Shift+V | The button is hidden, and the shortcut shows the "file transfer is not enabled" message |
+| I7 | Paste an image larger than 25 MB (e.g. a big BMP) | A message states the 25 MB limit |
+| I8 | Turn on "Plain quotes and dashes", copy text with curly quotes and an em dash from Word, Ctrl+V on the device | The device gets straight quotes and a hyphen. Turn it off: the original characters arrive |
+| I9 | Turn on "Join into one line", copy a 3-line text, Ctrl+V and Ctrl+Shift+V | One line in both cases |
+| I10 | Set Line endings to CRLF and LF in turn, paste into Notepad (and WordPad) on the device | Lines break correctly each time |
+| I11 | Copy 12 different texts, open Clipboard history | The last 10, newest first; duplicates move to the top. Send puts the entry on the device (Ctrl+V pastes it); Copy puts it on this PC |
+| I12 | Clear, then close and reopen the session | History is empty after Clear and after reopening. "Keep history" off stays off |
+| I13 | Close the window and look for `rivet-paste-*` folders under `%TEMP%` after 30 minutes | None remain |
+
+## J. Session notes and drag-out (Windows, rc.4 build)
+Unverified on Windows. Automated coverage on Linux: `test/notes-dragout-unit.js`, `test/desktop-wiring-unit.js` (NOTES), `test/desktop-renderer-smoke.js`, `test/files-ui-main.js` (drag out).
+
+| # | Step | Expect |
+|---|---|---|
+| J1 | In a remote desktop window open **Notes**, type a few lines, close the window, open the same device again | The text is back, and the button reads "Notes *" |
+| J2 | Open a different device | Its notes are separate (empty if new) |
+| J3 | In the notes box press Ctrl+Shift+V and type letters | Pastes as plain text in the box; nothing is typed on the device |
+| J4 | **Add time**, **Copy**, **Save as file...** | A stamp like `[2026-12-18 14:05]` is added; Copy works; the saved .txt opens in Notepad with normal line breaks |
+| J5 | **Clear** | Asks first, then empties the notes |
+| J6 | In the file manager select one remote file, **Drag out...**, wait for the chip, drag it to the desktop | The file lands on the desktop intact |
+| J7 | Select several files and a folder, Drag out, drag the chip into an open Explorer window | All items arrive, the folder with its contents. Record whether Explorer takes a multi-item drag |
+| J8 | Drag the chip into a browser upload page or an email draft | It attaches like a normal file |
+| J9 | Select over 1 GB and Drag out | A message points you to Receive |
+| J10 | Close the file manager, then look in `%TEMP%` for `rivet-dragout-*` | The folder is gone |

@@ -39,6 +39,10 @@ export interface ClipSyncDeps {
   emit(ev: ClipSyncEvent): void;
   /** False while the window is view-only (or the technician lacks control rights). */
   canSet(): boolean;
+  /** Optional: text clean-up applied to what is SENT to the device (the loop guard still hashes the original local text). */
+  transform?(text: string): string;
+  /** Optional: told about every text that moved (after success). In-memory history only; the text is not stored here. */
+  onText?(dir: 'send' | 'get', text: string): void;
 }
 export interface ClipSyncTiming {
   debounceMs: number;          // focus / blur debounce
@@ -215,9 +219,10 @@ export class ClipSync {
     if (!this.d.canSet()) { if (manual) this.d.emit({ dir: 'send', ok: false, auto, error: 'View only: the clipboard is not sent to the device.', short: 'view only' }); return; }
     this.d.emit({ dir: 'send', ok: true, auto, phase: 'start' });
     let r: ClipResult;
-    try { r = await this.d.remote.set(text); } catch { r = { ok: false, error: 'No confirmation from the device.' }; }
+    let out = text; try { out = this.d.transform ? this.d.transform(text) : text; } catch { out = text; }
+    try { r = await this.d.remote.set(out); } catch { r = { ok: false, error: 'No confirmation from the device.' }; }
     if (this.disposed) return;
-    if (r.ok) { this.synced = h; if (this.failedHash === h) this.failedHash = null; }
+    if (r.ok) { this.synced = h; if (this.failedHash === h) this.failedHash = null; try { this.d.onText?.('send', out); } catch { /* history is best effort */ } }
     else if (auto) { this.failedHash = h; this.failedUntil = Date.now() + this.t.failBackoffMs; }   // synced is NOT touched: the text is still not on the device
     this.d.emit({ dir: 'send', ok: r.ok, auto, chars: text.length, error: r.error, short: r.ok ? undefined : 'device not answering' });
   }
@@ -261,6 +266,7 @@ export class ClipSync {
     }
     await this.d.writeLocal(r.text);
     this.synced = h;
+    try { this.d.onText?.('get', r.text); } catch { /* history is best effort */ }
     this.d.emit({ dir: 'get', ok: true, auto, chars: r.text.length });
     return 'wrote';
   }

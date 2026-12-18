@@ -48,7 +48,7 @@ module.exports = {
   electronLanguages: ['en-US'],
   protocols: [{ name: b.protocolName, schemes: [b.protocolScheme] }],
   win: {
-    icon: 'build/icon.ico',
+    icon: 'build/rivet-console.ico',
     target: [{ target: 'nsis', arch: ['x64'] }],   // add { target: 'msi', arch: ['x64'] } for MSI (see docs/PACKAGING.md)
     verifyUpdateCodeSignature: true,                 // updater rejects unsigned/mismatched updates
     ...(publisher ? { signtoolOptions: { publisherName: [publisher] } } : {}),
@@ -65,6 +65,11 @@ module.exports = {
     uninstallDisplayName: `${b.productName} (${b.edition})`,
     deleteAppDataOnUninstall: false,
     runAfterFinish: true,
+    installerIcon: 'build/rivet-console.ico',
+    uninstallerIcon: 'build/rivet-console.ico',
+    installerHeaderIcon: 'build/rivet-console.ico',
+    installerSidebar: 'build/installerSidebar.bmp',
+    uninstallerSidebar: 'build/installerSidebar.bmp',
   },
   msi: { oneClick: false, perMachine: false, createDesktopShortcut: true, createStartMenuShortcut: true },
   // Auto-update feed: only emitted when RIVET_UPDATE_URL is set at build time.

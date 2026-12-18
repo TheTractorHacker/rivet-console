@@ -29,6 +29,9 @@ export function registerTerminalIpc(clientGetter: () => MeshClient | null) {
   const entryOf = (e: IpcMainEvent | IpcMainInvokeEvent) => entries.get(e.sender.id);
 
   ipcMain.handle('term:info', (e) => { const en = entryOf(e); return en ? { name: en.name, protocol: en.protocol, title: `${en.name} - Terminal` } : null; });
+  // Shell type chosen in the window (as in the Mesh web UI): 1 admin shell, 6 admin PowerShell, 8 user shell, 9 user PowerShell.
+  // The renderer reopens the session afterwards (term:open); the old session is closed there.
+  ipcMain.handle('term:set-protocol', (e, p: unknown) => { const en = entryOf(e); if (!en || !isTermProtocol(p)) return { ok: false }; en.protocol = p; return { ok: true, protocol: p }; });
   ipcMain.handle('term:open', async (e, a: { cols?: number; rows?: number }) => {
     const en = entryOf(e);
     if (!en) return { ok: false, error: 'Unknown window' };

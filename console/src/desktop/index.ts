@@ -4,11 +4,16 @@ import { MeshClient } from '../mesh';
 import { DesktopSession, DesktopSettings, desktopRights } from './session';
 import { RemoteClipboard } from './clipboard';
 import { ClipSync } from './clipsync';
+import { ClipHistory } from './cliphistory';
+import { scrubText, sanitizeScrub, ScrubOptions, SCRUB_OFF } from './scrub';
+import { stageImage, unstage, sweepStaged } from './pastestage';
+import * as os from 'os';
 import { fitBounds, sanitizeView, DEFAULT_VIEW } from '../prefs';
 import type { SavedBounds, DeviceView } from '../prefs';
 import { comboList } from './specialkeys';
 import { checkShot, screenshotName } from './screenshot';
 import * as fs from 'fs';
+import { cleanNote } from '../notes';
 import type { DropOutcome } from '../launch/drop';
 import { FILES_DISABLED_MESSAGE, CLIPBOARD_DISABLED_MESSAGE } from '../launch/capabilities';
 
@@ -31,16 +36,19 @@ export interface DesktopHost {
   confirmClose?(win: BrowserWindow): Promise<'cancel' | 'finish'>;
   /** Where to save a screenshot. Default: the native save dialog. Resolves to a file path, or undefined when the technician cancels. */
   pickScreenshotPath?(win: BrowserWindow, defaultName: string): Promise<string | undefined>;
+  /** Save-as dialog for exporting notes; returns the chosen path or null. */
+  pickSavePath?(win: BrowserWindow, defaultName: string): Promise<string | null>;
   onClipSync?(info: { nodeid: string; client: MeshClient | null; on: boolean }): void;
   /** Remembered settings: automatic clipboard sync (on by default) and the window bounds per device. Optional; tests omit it. */
-  prefs?: { clipSync(): boolean; setClipSync(on: boolean): void; getView?(key: string): DeviceView | undefined; setView?(key: string, v: unknown): void; getBounds(key: string): SavedBounds | undefined; setBounds(key: string, b: SavedBounds): void };
+  notes?: { get(key: string): string; set(key: string, text: unknown): string };
+  prefs?: { clipSync(): boolean; setClipSync(on: boolean): void; clipScrub?(): ScrubOptions; setClipScrub?(o: unknown): void; clipHistory?(): boolean; setClipHistory?(on: boolean): void; getView?(key: string): DeviceView | undefined; setView?(key: string, v: unknown): void; getBounds(key: string): SavedBounds | undefined; setBounds(key: string, b: SavedBounds): void };
 }
 
 /** ONE listener per (window, queue) with the combined set of job ids that are not finished yet; it detaches itself when the set drains. */
 interface XferSub { queue: { on(ev: 'update', f: (j: any) => void): unknown; off(ev: 'update', f: (j: any) => void): unknown; cancel(id: number): void }; ids: Set<number>; fn: (j: any) => void }
 const XFER_DONE = ['done', 'failed', 'cancelled', 'skipped'];
 export const CLOSE_WITH_TRANSFER_MESSAGE = 'A file transfer is still running; the session ends when it finishes. Cancel it?';
-interface Entry { caps: WindowCaps; xfers: Map<object, XferSub>; pendingDrops: number; cancelRequested: boolean; closing: boolean; asking: boolean; win: BrowserWindow; client?: MeshClient; nodeid: string; name: string; rights?: number; session?: DesktopSession; clip?: RemoteClipboard; sync?: ClipSync; auto: boolean; gate: Promise<void> | null; reportedSync: boolean; started: boolean; viewOnly: boolean; view: DeviceView; shotBusy: boolean }
+interface Entry { caps: WindowCaps; xfers: Map<object, XferSub>; pendingDrops: number; cancelRequested: boolean; closing: boolean; asking: boolean; win: BrowserWindow; client?: MeshClient; nodeid: string; name: string; rights?: number; session?: DesktopSession; clip?: RemoteClipboard; sync?: ClipSync; auto: boolean; gate: Promise<void> | null; reportedSync: boolean; hist: ClipHistory; scrub: ScrubOptions; started: boolean; viewOnly: boolean; view: DeviceView; shotBusy: boolean }
 
 const MAX_TYPE = 4096;
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -90,6 +98,8 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
       remote: e.clip,
       emit: (ev) => { if (!e.win.isDestroyed()) emit(e, { t: 'clip', ...ev }); },
       canSet: () => !e.viewOnly,
+      transform: (t) => scrubText(t, e.scrub),
+      onText: (d, t) => e.hist.add(d, t),
     });
     sync.setConnected(false);                // not connected yet: the clipboard watcher starts when the device is
     sync.setEnabled(e.auto && e.caps.clipboard);
@@ -135,8 +145,9 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
     // HTML collapses the double space of the required title format, so the window title is set here.
     win.on('page-title-updated', (ev, t) => { ev.preventDefault(); win.setTitle(t.replace(/ Connected fps:/, ' Connected  fps:')); });
     const id = win.webContents.id;
-    const e: Entry = { caps: { clipboard: opts.caps?.clipboard !== false, files: opts.caps?.files !== false }, xfers: new Map(), pendingDrops: 0, cancelRequested: false, closing: false, asking: false, win, client: opts.client, nodeid, name: String(name), rights: opts.rights, auto: false, gate: null, reportedSync: false, started: false, viewOnly: r.viewOnly || !!opts.viewOnly, view: (() => { try { return host.prefs?.getView?.(nodeid) ?? DEFAULT_VIEW; } catch { return DEFAULT_VIEW; } })(), shotBusy: false };
+    const e: Entry = { caps: { clipboard: opts.caps?.clipboard !== false, files: opts.caps?.files !== false }, xfers: new Map(), pendingDrops: 0, cancelRequested: false, closing: false, asking: false, win, client: opts.client, nodeid, name: String(name), rights: opts.rights, auto: false, hist: new ClipHistory(), scrub: { ...SCRUB_OFF }, gate: null, reportedSync: false, started: false, viewOnly: r.viewOnly || !!opts.viewOnly, view: (() => { try { return host.prefs?.getView?.(nodeid) ?? DEFAULT_VIEW; } catch { return DEFAULT_VIEW; } })(), shotBusy: false };
     e.auto = e.caps.clipboard && !!host.prefs?.clipSync();
+    try { e.scrub = host.prefs?.clipScrub?.() ?? { ...SCRUB_OFF }; e.hist.setEnabled(host.prefs?.clipHistory?.() !== false); } catch { /* defaults */ }
     entries.set(id, e);
     const saveBounds = () => { if (win.isDestroyed() || win.isFullScreen() || win.isMinimized()) return; try { host.prefs?.setBounds(nodeid, { ...win.getNormalBounds(), maximized: win.isMaximized() }); } catch { /* best effort */ } };
     win.on('close', saveBounds);
@@ -166,7 +177,7 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
   ipc.handle('desktop:ready', (ev) => {
     const e = by(ev); if (!e) return null;
     if (!e.started) { e.started = true; setTimeout(() => connect(e), 0); }
-    return { name: e.name, nodeid: e.nodeid, caps: e.caps, clipAuto: e.auto && e.caps.clipboard, viewOnly: e.viewOnly, forced: desktopRights(e.rights).viewOnly, settings: e.session?.settings, view: e.view, combos: comboList() };
+    return { name: e.name, nodeid: e.nodeid, caps: e.caps, clipAuto: e.auto && e.caps.clipboard, viewOnly: e.viewOnly, forced: desktopRights(e.rights).viewOnly, settings: e.session?.settings, view: e.view, combos: comboList(), scrub: e.scrub, history: { enabled: e.hist.enabled, items: e.hist.list() }, notes: (() => { try { return host.notes?.get(e.nodeid) ?? ''; } catch { return ''; } })(), notesOk: !!host.notes };
   });
   ipc.on('desktop:reconnect', (ev) => { const e = by(ev); if (e) connect(e); });
   ipc.on('desktop:mouse', (ev, m: any) => {
@@ -236,6 +247,36 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
   const clipOff = (e: Entry, dir: 'send' | 'get') => { emit(e, { t: 'clip', dir, ok: false, auto: false, error: CLIPBOARD_DISABLED_MESSAGE }); return false; };
   ipc.handle('desktop:clip:send', async (ev) => { const e = by(ev); if (e && !e.caps.clipboard) return clipOff(e, 'send'); await e?.sync?.sendNow(); return true; });
   ipc.handle('desktop:clip:get', async (ev) => { const e = by(ev); if (e && !e.caps.clipboard) return clipOff(e, 'get'); await e?.sync?.getNow(); return true; });
+  // ---- clipboard history (memory only) and text clean-up -----------------------------------------------------------------------
+  const histInfo = (e: Entry) => ({ enabled: e.hist.enabled, items: e.hist.list() });
+  ipc.handle('desktop:clip:history', (ev) => { const e = by(ev); return e ? histInfo(e) : { enabled: false, items: [] }; });
+  // op: 'send' (push this entry to the device, with the clean-up), 'copy' (put it on this PC's clipboard), 'clear', 'pause' (on = history recording)
+  ipc.handle('desktop:clip:histOp', async (ev, a: any) => {
+    const e = by(ev); if (!e || !a || typeof a.op !== 'string') return { ok: false };
+    if (a.op === 'clear') { e.hist.clear(); return { ok: true, ...histInfo(e) }; }
+    if (a.op === 'pause') { e.hist.setEnabled(!!a.on); try { host.prefs?.setClipHistory?.(!!a.on); } catch { /* best effort */ } return { ok: true, ...histInfo(e) }; }
+    const text = Number.isInteger(a.id) ? e.hist.text(a.id) : undefined;
+    if (text === undefined) return { ok: false, error: 'That entry is no longer in the history.' };
+    if (a.op === 'copy') { try { await clipboard.writeText(text); } catch { return { ok: false, error: 'Could not write the clipboard.' }; } return { ok: true }; }
+    if (a.op === 'send') {
+      if (!e.caps.clipboard) return { ok: false, error: CLIPBOARD_DISABLED_MESSAGE };
+      if (e.viewOnly) return { ok: false, error: 'View only: the clipboard is not sent to the device.' };
+      const r = await (e.clip ? e.clip.set(scrubText(text, e.scrub)) : Promise.resolve({ ok: false, error: 'Not connected.' }));
+      emit(e, { t: 'clip', dir: 'send', ok: r.ok, auto: false, chars: text.length, error: r.error });
+      if (r.ok) e.hist.add('send', scrubText(text, e.scrub));
+      return { ok: r.ok, error: r.error, ...histInfo(e) };
+    }
+    return { ok: false };
+  });
+  // Private session notes: saved on this PC only, never sent to the device, server or Core.
+  ipc.on('desktop:notes:set', (ev, t: unknown) => { const e = by(ev); if (!e || typeof t !== 'string') return; try { host.notes?.set(e.nodeid, t); } catch { /* best effort */ } });
+  ipc.handle('desktop:notes:export', async (ev, t: unknown) => {
+    const e = by(ev); if (!e || typeof t !== 'string' || !host.pickSavePath) return { ok: false };
+    const p = await host.pickSavePath(e.win, `Notes-${e.name.replace(/[^\w.-]+/g, '_').slice(0, 40)}-${new Date().toISOString().slice(0, 10)}.txt`);
+    if (!p) return { ok: false, cancelled: true };
+    try { fs.writeFileSync(p, cleanNote(t).replace(/\n/g, process.platform === 'win32' ? '\r\n' : '\n'), { mode: 0o600 }); return { ok: true }; } catch (err: any) { return { ok: false, error: String(err?.message || err).slice(0, 200) }; }
+  });
+  ipc.on('desktop:clip:scrub', (ev, o: unknown) => { const e = by(ev); if (!e) return; e.scrub = sanitizeScrub(o); try { host.prefs?.setClipScrub?.(e.scrub); } catch { /* best effort */ } });
   // Ctrl+Shift+V: type the local clipboard into the device as keystrokes. Needs no clipboard exchange with the device at all.
   ipc.on('desktop:pasteType', async (ev) => {
     const e = by(ev); if (!e?.session) return;
@@ -245,15 +286,14 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
     let text = ''; try { text = await clipboard.readText(); } catch { /* treated as empty */ }
     if (!text) { say('The local clipboard has no text.'); return; }
     if (text.length > MAX_TYPE) { say(`Too long to type (${text.length} characters; the limit is ${MAX_TYPE}). Use Send clipboard instead.`); return; }
-    e.session.typeText(text.replace(/\r\n?/g, '\n'));
-    emit(e, { t: 'typed', chars: text.length });
+    const cleaned = scrubText(text, e.scrub);
+    if (!cleaned) { say('Nothing left to type after the clean-up.'); return; }
+    e.session.typeText(cleaned.replace(/\r\n?/g, '\n'));
+    emit(e, { t: 'typed', chars: cleaned.length });
   });
   ipc.on('desktop:disconnect', (ev) => { const e = by(ev); if (e && !e.win.isDestroyed()) e.win.close(); });
   // Sent by the window preload on an OS file drop (paths from webUtils.getPathForFile). Forwarded to the lead's handler.
-  ipc.on('desktop:drop', (ev, paths: unknown) => {
-    const e = by(ev); if (!e || !Array.isArray(paths)) return;
-    const clean = paths.filter((p): p is string => typeof p === 'string' && p.length > 0 && p.length < 4096 && path.isAbsolute(p)).slice(0, 1000);
-    if (!clean.length) return;
+  function queueDrop(e: Entry, clean: string[]) {
     // Never silent: a drop is either handed to the transfer queue (progress and Cancel appear in the window) or refused with a reason.
     if (!e.caps.files) { emit(e, { t: 'dropfail', text: FILES_DISABLED_MESSAGE }); return; }
     emit(e, { t: 'dropped', count: clean.length });
@@ -282,12 +322,40 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
       try { for (const j of o.queue.list?.() ?? []) sub.fn(j); } catch { /* snapshot is best effort */ } // jobs that moved on before we subscribed
     }).catch(() => { if (!e.win.isDestroyed()) emit(e, { t: 'dropfail', text: 'Could not send the files.' }); })
       .finally(() => { e.pendingDrops--; });
+  }
+  ipc.on('desktop:drop', (ev, paths: unknown) => {
+    const e = by(ev); if (!e || !Array.isArray(paths)) return;
+    const clean = paths.filter((p): p is string => typeof p === 'string' && p.length > 0 && p.length < 4096 && path.isAbsolute(p)).slice(0, 1000);
+    if (!clean.length) return;
+    queueDrop(e, clean);
+  });
+  // Paste of an image (no file on disk): the page sends the bytes, main stages them as a real file and queues it like a dropped file.
+  // The staging folder is removed 30 minutes later (a slow link may still be uploading) and by the startup sweep.
+  ipc.on('desktop:pasteImage', (ev, data: unknown) => {
+    const e = by(ev); if (!e) return;
+    if (!e.caps.files) { emit(e, { t: 'dropfail', text: FILES_DISABLED_MESSAGE }); return; }
+    const r = stageImage(data instanceof Uint8Array ? data : (data instanceof ArrayBuffer ? new Uint8Array(data) : null), os.tmpdir());
+    if (!r.ok) { emit(e, { t: 'dropfail', text: r.error }); return; }
+    const t = setTimeout(() => unstage(r.dir, os.tmpdir()), 30 * 60_000); (t as any).unref?.();
+    queueDrop(e, [r.file]);
+  });
+  // Paste files / image from this PC's clipboard into the device: arm in the preload, ask Chromium to paste; the preload's paste handler does the rest.
+  ipc.handle('desktop:pasteFiles', (ev) => {
+    const e = by(ev); if (!e) return false;
+    if (!e.caps.files) { emit(e, { t: 'dropfail', text: FILES_DISABLED_MESSAGE }); return false; }
+    try { ev.sender.paste(); } catch { emit(e, { t: 'dropfail', text: 'Could not read the clipboard.' }); return false; }
+    return true;
+  });
+  ipc.on('desktop:pasteNone', (ev, why: unknown) => {
+    const e = by(ev); if (!e) return;
+    emit(e, { t: 'dropfail', text: why === 'unsupported' ? 'The clipboard holds something that cannot be sent as a file or image.' : 'The clipboard has no file or image to paste. Copy a file in Explorer or take a screenshot first.' });
   });
   ipc.on('desktop:xfer:cancel', (ev, id: unknown) => {
     const e = by(ev); if (!e) return;
     for (const x of e.xfers.values()) for (const i of [...x.ids]) if (id === 'all' || id === i) x.queue.cancel(i);
   });
 
+  try { sweepStaged(os.tmpdir()); } catch { /* best effort */ }
   return {
     open, openWindow,
     closeAll() { for (const e of entries.values()) if (!e.win.isDestroyed()) e.win.close(); },
