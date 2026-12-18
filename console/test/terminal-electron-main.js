@@ -15,7 +15,7 @@ app.whenReady().then(async () => {
   const w = openTerminalWindow(dev, 1);
   const logs = []; w.webContents.on('console-message', (e) => logs.push(e.message || JSON.stringify(e)));
   await new Promise((r) => w.webContents.once('did-finish-load', r));
-  const text = () => w.webContents.executeJavaScript(`document.querySelector('.xterm-rows').innerText + '|' + document.getElementById('status').textContent`);
+  const text = () => w.webContents.executeJavaScript(`(document.querySelector('.term:not([hidden]) .xterm-rows')||document.querySelector('.xterm-rows')).innerText + '|' + document.getElementById('status').textContent`);
   const waitFor = async (re, what) => { for (let i = 0; i < 80; i++) { const t = await text(); if (re.test(t)) return t; await sleep(250); } fail('timeout ' + what + ': ' + (await text())); };
   const type = async (s) => { for (const ch of s) { if (ch === '\n') { w.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' }); w.webContents.sendInputEvent({ type: 'char', keyCode: '\r' }); w.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' }); } else { w.webContents.sendInputEvent({ type: 'keyDown', keyCode: ch }); w.webContents.sendInputEvent({ type: 'char', keyCode: ch }); w.webContents.sendInputEvent({ type: 'keyUp', keyCode: ch }); } } };
   await waitFor(/\|Connected/, 'connected'); console.log('PASS page connected, status line shows Connected');
@@ -38,8 +38,36 @@ app.whenReady().then(async () => {
   await sleep(500); await waitFor(/\|Connected/, 'reconnected after shell change'); w.webContents.focus();
   await type('echo shell_$((2+3))\n'); await waitFor(/shell_5\s*\n/, 'output after shell change'); console.log('PASS choosing another shell type opens a new session');
   const sel = await w.webContents.executeJavaScript(`[...document.getElementById('shell').options].map(o=>o.value).join(',')`); console.log(sel === '1,6,8,9' ? 'PASS shell selector offers admin/user cmd and PowerShell' : 'FAIL options ' + sel);
-  // saved snippets: add through the UI, Insert does not run, Run does, multi-line is refused, delete works, list survives
   const J = (code) => w.webContents.executeJavaScript(code);
+  // tabs: a second tab is its own shell session; output stays separate; switching, unread marker, limits and closing
+  await J(`document.getElementById('bNew').click()`); await sleep(500);
+  console.log((await J(`document.querySelectorAll('#tabs .t').length`)) === 2 && (await J(`document.querySelectorAll('.term:not([hidden])').length`)) === 1 ? 'PASS a new tab opens and is the visible one' : 'FAIL new tab');
+  await waitFor(/\|Connected/, 'second tab connected'); w.webContents.focus();
+  await type('echo tab2_$((7*6))\n'); await waitFor(/tab2_42\s*\n/, 'second tab output'); console.log('PASS the second tab runs its own shell');
+  const t1txt = await J(`[...document.querySelectorAll('.term')][0].innerText`);
+  console.log(!/tab2_42/.test(t1txt) ? 'PASS output of the second tab did not leak into the first' : 'FAIL leak');
+  await J(`document.querySelectorAll('#tabs .t')[0].click()`); await sleep(300);
+  await type('echo tab1_$((8*8))\n'); await waitFor(/tab1_64\s*\n/, 'first tab output after switching');
+  console.log(!/tab1_64/.test(await J(`[...document.querySelectorAll('.term')][1].innerText`)) ? 'PASS typing goes to the tab that is showing' : 'FAIL keys went to the wrong tab');
+  // background output marks the tab as unread; selecting it clears the mark
+  await J(`window.term.input('echo bg_$((9*9))\\n', 1)`); await sleep(1200);
+  console.log((await J(`!!document.querySelectorAll('#tabs .t')[1].querySelector('.dot')`)) ? 'PASS a background tab shows new output' : 'FAIL no unread marker');
+  await J(`document.querySelectorAll('#tabs .t')[1].click()`); await sleep(300);
+  console.log(/bg_81/.test(await J(`[...document.querySelectorAll('.term')][1].innerText`)) && !(await J(`!!document.querySelector('#tabs .dot')`)) ? 'PASS the background output was kept and the marker clears' : 'FAIL background output');
+  // shell type is per tab
+  await J(`(()=>{const s=document.getElementById('shell');s.value='6';s.dispatchEvent(new Event('change'))})()`); await sleep(800);
+  console.log(/PowerShell \(admin\)/.test(await J(`document.querySelectorAll('#tabs .t')[1].textContent`)) && /Command shell \(as user\)/.test(await J(`document.querySelectorAll('#tabs .t')[0].textContent`)) ? 'PASS the shell choice applies to the active tab only' : 'FAIL per-tab shell');
+  // tab limit and refusal of bad input
+  const lim = await J(`(async()=>{const r=[];for(let i=0;i<9;i++)r.push((await window.term.newTab(1)).ok);return r.filter(Boolean).length})()`);
+  console.log(lim === 6 ? 'PASS at most 8 tabs per window' : 'FAIL tab limit: ' + lim);
+  console.log((await J(`window.term.newTab(99).then(r=>r.ok)`)) === false ? 'PASS a new tab with an unsupported shell is refused' : 'FAIL bad protocol tab');
+  console.log((await J(`window.term.open(80,24,777).then(r=>r.ok)`)) === false ? 'PASS opening a tab that does not exist is refused' : 'FAIL unknown tab');
+  // close tabs: the extra tab slots made above are closed through main; then close the visible ones with the x
+  for (let id = 2; id < 12; id++) await J(`window.term.closeTab(${id})`);
+  await J(`document.querySelectorAll('#tabs .t .x')[1].click()`); await sleep(500);
+  console.log((await J(`document.querySelectorAll('#tabs .t').length`)) === 1 ? 'PASS closing a tab removes it and keeps the others' : 'FAIL close tab');
+  await type('echo still_$((3*3))\n'); await waitFor(/still_9\s*\n/, 'remaining tab still works'); console.log('PASS the remaining tab keeps working');
+  // saved snippets: add through the UI, Insert does not run, Run does, multi-line is refused, delete works, list survives
   await J(`document.getElementById('bSnip').click()`); await sleep(300);
   await J(`(()=>{document.getElementById('snName').value='Echo test';document.getElementById('snText').value='echo snip_$((4*5))';document.getElementById('snAdd').click()})()`); await sleep(400);
   console.log((await J(`document.querySelectorAll('#snips .s').length`)) === 1 && fs.existsSync(snipFile) ? 'PASS a snippet can be added and is stored' : 'FAIL snippet add');
