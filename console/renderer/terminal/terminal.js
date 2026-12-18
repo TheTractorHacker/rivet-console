@@ -52,6 +52,39 @@
   $('bSmall').onclick = () => { setFont(T.stepFont(term.options.fontSize, -1)); term.focus(); };
   $('bBig').onclick = () => { setFont(T.stepFont(term.options.fontSize, 1)); term.focus(); };
 
+  // ---- saved commands (snippets) ----
+  let snips = [];
+  const hideSnip = () => { $('pSnip').hidden = true; $('bSnip').setAttribute('aria-expanded', 'false'); };
+  function paintSnips() {
+    const box = $('snips'); box.replaceChildren();
+    if (!snips.length) { const n = document.createElement('div'); n.className = 'none'; n.textContent = 'No snippets yet. Add one below.'; box.append(n); return; }
+    for (const s of snips) {
+      const row = document.createElement('div'); row.className = 's'; row.setAttribute('role', 'listitem');
+      const n = document.createElement('div'); n.className = 'n'; const b = document.createElement('b'); b.textContent = s.name; const c = document.createElement('code'); c.textContent = s.text; c.title = s.text; n.append(b, c);
+      const mk = (label, title, fn) => { const x = document.createElement('button'); x.className = 'g'; x.textContent = label; x.title = title; x.onclick = fn; return x; };
+      const use = (enter) => { if (!live) { setStatus('Not connected', ''); return; } if (enter) window.term.input(s.text + '\r'); else term.paste(s.text); hideSnip(); term.focus(); };
+      row.append(n, mk('Insert', 'Put it at the prompt without running it', () => use(false)), mk('Run', 'Put it at the prompt and press Enter', () => use(true)),
+        mk('x', 'Delete this snippet', async () => { const r = await window.term.snipSave(snips.filter((x) => x.id !== s.id)); if (r.ok) { snips = r.items; paintSnips(); } }));
+      row.lastChild.setAttribute('aria-label', 'Delete ' + s.name);
+      box.append(row);
+    }
+  }
+  $('bSnip').onclick = async (e) => {
+    e.stopPropagation(); const open = $('pSnip').hidden; if (!open) { hideSnip(); return; }
+    const r = await window.term.snipList(); snips = r.items || []; paintSnips(); $('pSnip').hidden = false; $('bSnip').setAttribute('aria-expanded', 'true'); $('snName').focus();
+  };
+  $('snAdd').onclick = async () => {
+    const name = $('snName').value.trim(), text = $('snText').value;
+    if (!name || !text.trim()) { setStatus('Give the snippet a name and a command', ''); return; }
+    if (/[\r\n]/.test(text)) { setStatus('A snippet is one line. Paste each command separately.', ''); return; }
+    const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const r = await window.term.snipSave([...snips, { id, name, text }]);
+    if (!r.ok || r.items.length === snips.length) { setStatus('Could not save the snippet (limit 100, 2000 characters)', ''); return; }
+    snips = r.items; $('snName').value = ''; $('snText').value = ''; paintSnips();
+  };
+  document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) hideSnip(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('pSnip').hidden) { hideSnip(); term.focus(); } });
+
   window.term.onData((b) => { const n = b.length; term.write(b, () => window.term.ack(n)); });
   window.term.onStatus((s) => {
     waiting = !!s.text; if (s.text) setStatus(s.text, 'wait'); else setStatus('Connected', 'on');

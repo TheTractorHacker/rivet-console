@@ -12,12 +12,20 @@
  button{padding:4px 12px;border:0;border-radius:6px;background:#3b82f6;color:#fff;cursor:pointer} button[hidden]{display:none}
  .tools{display:flex;gap:4px;align-items:center} button.g{background:#222831;border:1px solid #2c323b;padding:3px 9px} button.g:hover{background:#2a323d} button:focus-visible{outline:2px solid #93c5fd;outline-offset:2px} #fs{min-width:2ch;text-align:center;color:#9aa4b2}
  select{background:#222831;color:#e6e8eb;border:1px solid #2c323b;border-radius:6px;padding:3px 6px;font:inherit} select:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+ .menu{position:relative} #pSnip{position:absolute;right:0;top:100%;margin-top:4px;z-index:5;min-width:340px;max-width:70vw;background:#1b2027;border:1px solid #2c323b;border-radius:8px;padding:8px;box-shadow:0 6px 24px #0008}
+ #pSnip[hidden]{display:none} #snips{display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow:auto;margin-bottom:8px}
+ #snips .s{display:flex;gap:6px;align-items:center;padding:4px 6px;border:1px solid #2c323b;border-radius:6px;background:#161b22} #snips .n{flex:1;min-width:0}
+ #snips .n b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #snips .n code{display:block;color:#9aa4b2;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #snips .none{color:#9aa4b2;padding:4px} #pSnip input{width:100%;box-sizing:border-box;margin-bottom:4px;background:#0f1318;color:#e6e8eb;border:1px solid #2c323b;border-radius:6px;padding:4px 6px;font:inherit} #pSnip small{display:block;color:#9aa4b2;margin-top:6px}
  #wrap{flex:1;min-height:0;padding:6px 0 0 8px;box-sizing:border-box} #term{height:100%}
 </style></head><body>
 <div id="bar"><span id="state"></span><label class="sh" title="Which shell to open on the device. Admin runs as SYSTEM (Windows) or root (Linux); User runs as the signed-in person."><select id="shell" aria-label="Shell type"><option value="1">Command shell (admin)</option><option value="6">PowerShell (admin)</option><option value="8">Command shell (as user)</option><option value="9">PowerShell (as user)</option></select></label><span id="status">Connecting...</span><button id="re" hidden>Reconnect</button>
   <span class="tools" role="toolbar" aria-label="Terminal tools">
     <button id="bCopy" class="g" title="Copy the selected text (Ctrl+Shift+C)">Copy</button><button id="bPaste" class="g" title="Paste into the session (Ctrl+Shift+V)">Paste</button>
-    <button id="bAll" class="g" title="Select everything in the scrollback (Ctrl+Shift+A)">Select all</button><button id="bClear" class="g" title="Clear this window's scrollback (Ctrl+Shift+K). The device is not told.">Clear</button>
+    <button id="bAll" class="g" title="Select everything in the scrollback (Ctrl+Shift+A)">Select all</button><span class="menu"><button id="bSnip" class="g" aria-haspopup="true" aria-expanded="false" aria-controls="pSnip" title="Saved commands">Snippets</button>
+      <div id="pSnip" hidden><div id="snips" role="list"></div><input id="snName" maxlength="60" placeholder="Name" aria-label="Snippet name"><input id="snText" maxlength="2000" placeholder="Command (one line)" aria-label="Snippet command" spellcheck="false" autocomplete="off"><button id="snAdd">Save snippet</button>
+        <small>Insert puts the command at the prompt so you can check it. Run also presses Enter. Saved on this PC only, in plain text: do not save passwords or keys.</small></div></span>
+    <button id="bClear" class="g" title="Clear this window's scrollback (Ctrl+Shift+K). The device is not told.">Clear</button>
     <button id="bSmall" class="g" title="Smaller text (Ctrl+Minus)" aria-label="Smaller text">A-</button><span id="fs" title="Font size">14</span><button id="bBig" class="g" title="Bigger text (Ctrl+Plus; Ctrl+0 resets)" aria-label="Bigger text">A+</button>
   </span></div>
 <div id="wrap"><div id="term"></div></div>

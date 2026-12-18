@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Terminal snippets (Windows-unverified)
+- **Snippets** menu in the Terminal window: save named one-line commands, then **Insert** (puts it at the prompt so you can check it) or **Run** (also presses Enter). Stored only on this PC in `snippets.json` (owner-only, plain text, so the menu warns not to save passwords), up to 100 snippets of 2000 characters. Multi-line commands are refused. Never sent anywhere except to the shell you click them in.
+
 ## 0.1.0-rc.4
 
 ### Clipboard, files and images (Windows-unverified; details in `docs/CLIPBOARD.md`)
