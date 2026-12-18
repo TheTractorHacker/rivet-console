@@ -37,6 +37,8 @@ contextBridge.exposeInMainWorld('desktopApi', {
   pasteFiles: () => { pasteArmedUntil = Date.now() + 2000; return ipcRenderer.invoke('desktop:pasteFiles'); },
   clipHistory: (): Promise<{ enabled: boolean; items: unknown[] }> => ipcRenderer.invoke('desktop:clip:history'),
   clipHistOp: (a: { op: 'send' | 'copy' | 'clear' | 'pause'; id?: number; on?: boolean }) => ipcRenderer.invoke('desktop:clip:histOp', a),
+  setNotes: (t: string) => ipcRenderer.send('desktop:notes:set', t),
+  exportNotes: (t: string) => ipcRenderer.invoke('desktop:notes:export', t),
   setScrub: (o: unknown) => ipcRenderer.send('desktop:clip:scrub', o),
   ready: () => ipcRenderer.invoke('desktop:ready'),
   onEvent: (f: (ev: any) => void) => cb('desktop:ev', f),

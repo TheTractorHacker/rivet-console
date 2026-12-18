@@ -13,6 +13,7 @@ import type { SavedBounds, DeviceView } from '../prefs';
 import { comboList } from './specialkeys';
 import { checkShot, screenshotName } from './screenshot';
 import * as fs from 'fs';
+import { cleanNote } from '../notes';
 import type { DropOutcome } from '../launch/drop';
 import { FILES_DISABLED_MESSAGE, CLIPBOARD_DISABLED_MESSAGE } from '../launch/capabilities';
 
@@ -35,8 +36,11 @@ export interface DesktopHost {
   confirmClose?(win: BrowserWindow): Promise<'cancel' | 'finish'>;
   /** Where to save a screenshot. Default: the native save dialog. Resolves to a file path, or undefined when the technician cancels. */
   pickScreenshotPath?(win: BrowserWindow, defaultName: string): Promise<string | undefined>;
+  /** Save-as dialog for exporting notes; returns the chosen path or null. */
+  pickSavePath?(win: BrowserWindow, defaultName: string): Promise<string | null>;
   onClipSync?(info: { nodeid: string; client: MeshClient | null; on: boolean }): void;
   /** Remembered settings: automatic clipboard sync (on by default) and the window bounds per device. Optional; tests omit it. */
+  notes?: { get(key: string): string; set(key: string, text: unknown): string };
   prefs?: { clipSync(): boolean; setClipSync(on: boolean): void; clipScrub?(): ScrubOptions; setClipScrub?(o: unknown): void; clipHistory?(): boolean; setClipHistory?(on: boolean): void; getView?(key: string): DeviceView | undefined; setView?(key: string, v: unknown): void; getBounds(key: string): SavedBounds | undefined; setBounds(key: string, b: SavedBounds): void };
 }
 
@@ -173,7 +177,7 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
   ipc.handle('desktop:ready', (ev) => {
     const e = by(ev); if (!e) return null;
     if (!e.started) { e.started = true; setTimeout(() => connect(e), 0); }
-    return { name: e.name, nodeid: e.nodeid, caps: e.caps, clipAuto: e.auto && e.caps.clipboard, viewOnly: e.viewOnly, forced: desktopRights(e.rights).viewOnly, settings: e.session?.settings, view: e.view, combos: comboList(), scrub: e.scrub, history: { enabled: e.hist.enabled, items: e.hist.list() } };
+    return { name: e.name, nodeid: e.nodeid, caps: e.caps, clipAuto: e.auto && e.caps.clipboard, viewOnly: e.viewOnly, forced: desktopRights(e.rights).viewOnly, settings: e.session?.settings, view: e.view, combos: comboList(), scrub: e.scrub, history: { enabled: e.hist.enabled, items: e.hist.list() }, notes: (() => { try { return host.notes?.get(e.nodeid) ?? ''; } catch { return ''; } })(), notesOk: !!host.notes };
   });
   ipc.on('desktop:reconnect', (ev) => { const e = by(ev); if (e) connect(e); });
   ipc.on('desktop:mouse', (ev, m: any) => {
@@ -263,6 +267,14 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
       return { ok: r.ok, error: r.error, ...histInfo(e) };
     }
     return { ok: false };
+  });
+  // Private session notes: saved on this PC only, never sent to the device, server or Core.
+  ipc.on('desktop:notes:set', (ev, t: unknown) => { const e = by(ev); if (!e || typeof t !== 'string') return; try { host.notes?.set(e.nodeid, t); } catch { /* best effort */ } });
+  ipc.handle('desktop:notes:export', async (ev, t: unknown) => {
+    const e = by(ev); if (!e || typeof t !== 'string' || !host.pickSavePath) return { ok: false };
+    const p = await host.pickSavePath(e.win, `Notes-${e.name.replace(/[^\w.-]+/g, '_').slice(0, 40)}-${new Date().toISOString().slice(0, 10)}.txt`);
+    if (!p) return { ok: false, cancelled: true };
+    try { fs.writeFileSync(p, cleanNote(t).replace(/\n/g, process.platform === 'win32' ? '\r\n' : '\n'), { mode: 0o600 }); return { ok: true }; } catch (err: any) { return { ok: false, error: String(err?.message || err).slice(0, 200) }; }
   });
   ipc.on('desktop:clip:scrub', (ev, o: unknown) => { const e = by(ev); if (!e) return; e.scrub = sanitizeScrub(o); try { host.prefs?.setClipScrub?.(e.scrub); } catch { /* best effort */ } });
   // Ctrl+Shift+V: type the local clipboard into the device as keystrokes. Needs no clipboard exchange with the device at all.
