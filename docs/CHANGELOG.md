@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Terminal tabs (Windows-unverified)
+- The Terminal window has **tabs**: each tab is its own shell session on the device (up to 8 per window). **+** or Ctrl+Shift+T opens one using the shell chosen in the selector; Ctrl+Shift+W closes the current tab; Ctrl+PageUp / Ctrl+PageDown switch. The shell selector applies to the tab you are in. A tab that gets output while hidden shows a green dot. Closing the last tab closes the window. Snippets, copy, paste and font size apply to the tab you are in.
+
 ### Terminal snippets (Windows-unverified)
 - **Snippets** menu in the Terminal window: save named one-line commands, then **Insert** (puts it at the prompt so you can check it) or **Run** (also presses Enter). Stored only on this PC in `snippets.json` (owner-only, plain text, so the menu warns not to save passwords), up to 100 snippets of 2000 characters. Multi-line commands are refused. Never sent anywhere except to the shell you click them in.
 
