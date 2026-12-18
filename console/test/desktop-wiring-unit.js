@@ -44,7 +44,8 @@ const tmp = require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'rivet-w
   let dropResult = async () => ({ ok: true, queue, ids: [1, 2], dest: 'C:\\Users\\Public\\Desktop' });
   const prefs = new Prefs(path.join(tmp, 'prefs.json'));
   const synced = [];
-  const host = { getClient: () => ({ id: 'c' }), prefs, onClipSync: (i) => synced.push(i.on), onDrop: (d) => { drops.push(d.paths); return dropResult(d); } };
+  const { Notes } = require('../dist/notes.js'); const notes = new Notes(path.join(tmp, 'notes.json')); let savePick = null;
+  const host = { notes, pickSavePath: async () => savePick, getClient: () => ({ id: 'c' }), prefs, onClipSync: (i) => synced.push(i.on), onDrop: (d) => { drops.push(d.paths); return dropResult(d); } };
   const desk = registerDesktop(ipc, host);
   const reap = () => { for (const w of created) if (!w.destroyed) { w.destroyed = true; w.emit('closed'); } };
   const open = async (opts = {}) => { reap(); const r = desk.openWindow(NODE + created.length, 'PC', { client: { id: 'cl' }, ...opts }); const w = r.window; await invoke(w, 'desktop:ready'); await sleep(30); return w; };
@@ -133,6 +134,21 @@ const tmp = require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'rivet-w
     assert.deepStrictEqual(typed, ['line1\nline2']); assert.strictEqual(evs(w, 'typed')[0].chars, 12);
     localClip = 'x'.repeat(5000); send(w, 'desktop:pasteType'); await sleep(30); assert.match(evs(w, 'clip').pop().error, /Too long/); assert.strictEqual(typed.length, 1);
     const v = await open({ viewOnly: true }); localClip = 'abc'; send(v, 'desktop:pasteType'); await sleep(30); assert.strictEqual(typed.length, 1); assert.match(evs(v, 'clip').pop().error, /View only/);
+  });
+  await t('CLEAN-UP: Ctrl+Shift+V typing uses the chosen options (and says when nothing is left)', async () => {
+    const w = await open(); typed.length = 0;
+    send(w, 'desktop:clip:scrub', { trim: true, ascii: true, invisible: true, singleLine: true, eol: 'keep' });
+    localClip = '  \u201Cone\u201D\u200B\n two \n'; send(w, 'desktop:pasteType'); await sleep(30);
+    assert.deepStrictEqual(typed, ['"one" two']); assert.strictEqual(evs(w, 'typed').pop().chars, 9);
+    localClip = ' \u200B \u200B '; send(w, 'desktop:pasteType'); await sleep(30); assert.strictEqual(typed.length, 1); assert.match(evs(w, 'clip').pop().error, /Nothing left|no text/);
+  });
+  await t('NOTES: saved per device, returned on ready, never echoed to the page or logged; export writes a plain file', async () => {
+    const w = await open(); send(w, 'desktop:notes:set', 'swapped the PSU\r\nTOPSECRET-NOTE'); send(w, 'desktop:notes:set', 42);
+    const r = await invoke(w, 'desktop:ready'); assert.strictEqual(r.notes, 'swapped the PSU\nTOPSECRET-NOTE'); assert.strictEqual(r.notesOk, true);
+    assert.ok(!JSON.stringify(w.webContents.sent).includes('TOPSECRET-NOTE'));
+    assert.deepStrictEqual(await invoke(w, 'desktop:notes:export', 'x'), { ok: false, cancelled: true });
+    assert.strictEqual((await invoke(w, 'desktop:notes:export', 7)).ok, false);
+    savePick = path.join(tmp, 'out.txt'); assert.deepStrictEqual(await invoke(w, 'desktop:notes:export', 'a\nb'), { ok: true }); assert.strictEqual(require('fs').readFileSync(savePick, 'utf8'), process.platform === 'win32' ? 'a\r\nb' : 'a\nb');
   });
   await t('DISCONNECT: the toolbar button closes the window', async () => { const w = await open(); send(w, 'desktop:disconnect'); assert.strictEqual(w.destroyed, true); });
   await t('BOUNDS: saved on close, restored on the next open, unplugged-monitor positions are pulled back', async () => {

@@ -55,7 +55,7 @@ function makePane(root, kind, label) {
   function syncButtons() {
     const n = S.sel.size, atRoots = S.path === '' && S.entries.some((e) => e.type === 'drive');
     bUp.disabled = S.parent === null || S.parent === undefined; bNew.disabled = atRoots; bRen.disabled = n !== 1 || atRoots; bDel.disabled = n < 1 || atRoots;
-    $(isRemote ? 'recv' : 'send').disabled = n < 1;
+    $(isRemote ? 'recv' : 'send').disabled = n < 1; if (isRemote) $('dragPrep').disabled = n < 1;
   }
   S.syncButtons = syncButtons;
 
@@ -247,6 +247,20 @@ document.addEventListener('keydown', (ev) => {
   else if (ev.key === 'F2') p.rename(); else if (ev.key === 'Delete') p.remove(); else if (ev.key === 'Backspace') p.up();
   else if (ev.key === 'Enter') { const [e] = p.entries.filter((x) => p.sel.has(x.name)); if (e) p.open(e); }
 });
+// Drag out to this PC: remote items are downloaded to a temporary folder first (an OS drag needs real files), then the chip can be dragged to Explorer or the desktop.
+const chip = $('dragChip');
+function chipShow(text, cls) { chip.hidden = false; chip.className = cls || ''; chip.textContent = text; chip.draggable = cls === ''; }
+$('dragPrep').onclick = async () => {
+  const names = remote.selectedPaths(); if (!names.length) { setStatus('Select remote items first', true); return; }
+  chipShow(`Preparing ${names.length} item${names.length === 1 ? '' : 's'}...`, 'busy');
+  const r = await api.dragOutPrepare(names);
+  if (!r.ok) chipShow(r.error || 'Could not prepare', 'err');
+};
+api.onDragOut((p) => {
+  if (p && p.state === 'ready') chipShow(`Drag me to your desktop or Explorer (${p.count} item${p.count === 1 ? '' : 's'}, ${fmtSize(p.bytes || 0)})`, '');
+  else chipShow(String((p && p.error) || 'Could not prepare'), 'err');
+});
+chip.addEventListener('dragstart', (ev) => { ev.preventDefault(); if (chip.className === '') api.dragOutStart(); });
 let lastPane = local;
 $('pane-local').addEventListener('mousedown', () => { lastPane = local; }); $('pane-remote').addEventListener('mousedown', () => { lastPane = remote; });
 
@@ -258,7 +272,7 @@ $('pane-local').addEventListener('mousedown', () => { lastPane = local; }); $('p
   $('pane-remote').firstChild.textContent = `Remote: ${init.host}`;
   local.platform = init.platform; remote.winRemote = init.remoteWindows;
   local.sep = init.sep;
-  $('send').disabled = $('recv').disabled = true;
+  $('send').disabled = $('recv').disabled = $('dragPrep').disabled = true;
   for (const j of init.jobs) paintJob(j);
   if (init.platform === 'win32') api.localLs('').then((r) => r.ok && local.fillRoots(r.entries.map((e) => e.path)));
   await local.load(init.localHome);

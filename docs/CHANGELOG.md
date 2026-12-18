@@ -2,6 +2,15 @@
 
 ## 0.1.0-rc.4
 
+### Clipboard, files and images (Windows-unverified; details in `docs/CLIPBOARD.md`)
+- **Paste files or an image from this PC** (Ctrl+Alt+Shift+V, or Clipboard menu): copied files go through the drag-and-drop transfer path; a copied image arrives as a `Rivet-paste-<time>.png` file (MeshAgent's clipboard is text only, so an image cannot go on the device clipboard).
+- **Clean up text before sending**: trim, plain quotes/dashes, remove invisible characters, one line, line endings. Off by default, remembered.
+- **Clipboard history**: the last 10 texts, with Send and Copy. Memory only, pausable, clearable.
+
+### Session notes and drag-out (Windows-unverified)
+- **Notes** menu in the remote desktop window: a private notepad per device, autosaved, with Add time, Copy, Save as file and Clear. Stored only on this PC (`notes.json` in the app data folder, owner-only), up to 20,000 characters, never sent to the device, the server or Core, and never logged or audited.
+- **Drag out** in the file manager: select remote items, click **Drag out...**; they download to a private temporary folder (same queue, progress, cancel and audit as Receive, up to 1 GB and 200 items) and a chip appears that you drag onto your desktop or into an Explorer window. The temporary folder is deleted when the file manager window closes.
+
 ### Added since rc.3 (all Windows-unverified)
 - Real Rivet Console icon set: app, installer, uninstaller, installer header and sidebar (original artwork, GPL-3.0 with the project).
 - Terminal window: shell type selector (command shell or PowerShell, as admin or as the signed-in user), like MeshCentral's own Terminal menu. Switching opens a new session with that shell.

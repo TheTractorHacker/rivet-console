@@ -33,3 +33,6 @@ tr.sp td,tr.sp:hover td{background:none}tr.sel td{background:#1f3a66}tr:hover:no
 .dlg{background:#1c2128;border:1px solid #2c323b;border-radius:10px;padding:18px;width:min(440px,90vw)}
 .dlg h2{margin:0 0 8px;font-size:15px}.dlg p{margin:0 0 12px;color:#c3cad4;white-space:pre-wrap;word-break:break-word}.dlg input{width:100%;margin-bottom:12px}
 .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.mid{max-width:120px;align-items:stretch}
+#dragChip{padding:8px;border:1px dashed #3b82f6;border-radius:8px;background:#16233a;color:#dbe7ff;font-size:12px;text-align:center;cursor:grab;user-select:none}
+#dragChip.busy{border-color:#566;background:#1b2027;color:#9aa4b2;cursor:progress} #dragChip.err{border-color:#c0392b;background:#2a1717;color:#f3b4ad;cursor:default}

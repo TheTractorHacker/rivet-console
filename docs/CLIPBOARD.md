@@ -72,13 +72,31 @@ Sources read: MeshCentral at the pinned commit `36730aae` (`agents/meshcore.js`,
 4. **The proper fix is upstream** in MeshAgent: create the `MeshUserTask` child hidden (or as a GUI-subsystem process) and give `ScriptContainer` children `CREATE_NO_WINDOW`. Rivet cannot ship a patched agent binary here.
 5. **What the Console does instead:** fewer helper starts per paste (background push means a paste costs no extra call, a repeated paste of the same text costs none), and Ctrl+Shift+V types as keystrokes with no helper process. A setting "Paste mode: clipboard | type" (Ctrl+V sent as typed keystrokes) was considered and **not built**: it would change what Ctrl+V means for every paste (formatting-free only, 4096 character limit, slow for long text, wrong in non-text fields), so it stays an explicit key (Ctrl+Shift+V).
 
+## Files, images, clean-up and history (0.1.0-rc.4)
+
+**Text only on the device clipboard.** MeshAgent's clipboard channel carries text and nothing else (`setclip`/`getclip`, see `docs/PROTOCOL.md` section 7), so an image or a file cannot be put on the device clipboard. Instead the Console sends them as files.
+
+### Paste files or an image from this PC (Ctrl+Alt+Shift+V)
+Copy files in Explorer (or take a screenshot), then press **Ctrl+Alt+Shift+V** in the session window or use *Clipboard > Paste files or image from this PC*.
+- **Files** go through the same transfer queue and the same policy checks as a drag-and-drop (progress, Cancel, destination shown, refused when file transfer is off for the session). Folders are walked like a dropped folder.
+- **An image** (nothing on disk, so the Console stages the bytes as a file first) arrives as `Rivet-paste-YYYYMMDD-HHMMSS.png`. The type is taken from the bytes (PNG, JPEG, GIF, BMP, WebP), never from a name or MIME string the page supplies; the limit is 25 MB. The staging folder is private (0700), removed 30 minutes later, and swept at start-up.
+- **How it works:** main asks Chromium to paste (`webContents.paste()`). Only a paste armed by that request is handled, so no other paste event can start a transfer. Text-only clipboards get a message ("The clipboard has no file or image to paste"), never silence.
+- Verified on Linux (xvfb, `test/clipplus-electron.js`): a copied file arrives with its real path, an image arrives as a PNG file. **Not yet verified on Windows**: Explorer-copied files (`CF_HDROP`) should behave the same in Chromium's paste event, but that is the first thing to check (`docs/TESTING.md`).
+- It does not paste automatically on Ctrl+V: the Console cannot tell whether the focused device window is an Explorer folder, so it keeps the explicit shortcut.
+
+### Clean up text before sending
+*Clipboard > Clean up text before sending*, remembered across sessions, all off by default: trim blank space and lines, plain quotes and dashes (curly quotes, en/em dashes, ellipsis and non-breaking spaces become ASCII), remove invisible characters (zero-width, BOM, bidi controls, C0/C1 controls; tab and line breaks are kept), join into one line, and line endings (as copied, LF or CRLF). It applies to text sent to the device (automatic sync, Send clipboard, history re-send) and to Ctrl+Shift+V typing; text received from the device is not changed. The loop guard still compares the original local text, so cleaning never causes a re-send.
+
+### Clipboard history
+*Clipboard > Clipboard history* lists the last 10 texts that went to or came from this device, newest first, with **Send** (again, cleaned) and **Copy** (to this PC). **Memory only**: never written to disk, never logged, never in an event, gone when the window closes; a total cap of 1 MB, entries over 256K characters are not kept. *Keep history* turns it off (and clears it), and the choice is remembered. A clipboard can hold a password: use **Clear** after handling secrets.
+
 ## Known limits
 
 - The agent confirms a `setclip` by message type only, with no request id. A confirmation that arrives after the Console gave up (8 s) can be taken as the answer to the next set, which would mark a text as delivered that is not. Rare (needs a device that answers in more than 8 s); not fixable without a protocol change.
 - An empty device clipboard is never answered by the agent. Automatic pulls wait 3 s for nothing and stay silent; they no longer delay a paste, but on a service agent they may still start a helper process.
 - If you press Ctrl+C on the device while a push of an older local text is already in flight, the push can land after your copy and replace it on the device. The window is the length of one setclip.
 - The right-click menu "Copy" on the device is not detected (the Console cannot tell a context-menu choice from a mouse click). Use Ctrl+C, or Get (Clipboard menu), or leave the window after using it: leaving the window fetches the device clipboard when you used the device.
-- Text only, 262,144 characters, no images or files.
+- The device clipboard is text only, 262,144 characters. Images and files are sent as files (above), not as clipboard content.
 
 ## Shortcuts
 
@@ -87,6 +105,7 @@ These are handled by the Console window and never sent to the device. Ctrl, Alt 
 | Keys | Action |
 |---|---|
 | Ctrl+Shift+V | Type the local clipboard on the device |
+| Ctrl+Alt+Shift+V | Paste files or an image from this PC to the device |
 | Ctrl+Alt+Shift+F | Fullscreen on/off |
 | Ctrl+Alt+Shift+C | Clipboard sync on/off |
 | Ctrl+Alt+Shift+D | Disconnect |

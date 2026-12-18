@@ -121,6 +121,35 @@ app.whenReady().then(async () => {
     await sleep(500);
     check('cancelled upload left no partial file on device', !fs.existsSync(path.join(rdir, 'cancel big.bin')));
     await shot('files-ui-4-cancel.png');
+    // Drag out to this PC: remote items are staged in a private temp folder, then a native drag starts from there
+    {
+      const tmp = require('os').tmpdir(); const stages = () => fs.readdirSync(tmp).filter((f) => f.startsWith('rivet-dragout-'));
+      const before = new Set(stages());
+      await goto('remote', rdir); await until(`document.querySelectorAll('#pane-remote tbody tr').length>0`);
+      check('Drag out is disabled with nothing selected', await js(`document.getElementById('dragPrep').disabled`));
+      await clickRow('remote', 'get me.dat');
+      check('Drag out is enabled once a remote item is selected', !(await js(`document.getElementById('dragPrep').disabled`)));
+      await js(`document.getElementById('dragPrep').click()`);
+      check('the chip becomes draggable when the download is ready', await until(`(()=>{const c=document.getElementById('dragChip');return !c.hidden && c.draggable && /Drag me/.test(c.textContent)})()`));
+      const st = stages().filter((f) => !before.has(f)); const root = st.length ? path.join(tmp, st[0]) : '';
+      const staged = root ? path.join(root, 'p1', 'get me.dat') : '';
+      check('the item was downloaded intact into a private staging folder', st.length === 1 && fs.existsSync(staged) && fs.readFileSync(staged).equals(fs.readFileSync(path.join(rdir, 'get me.dat'))) && (process.platform === 'win32' || (fs.statSync(root).mode & 0o077) === 0));
+      let dragged = null; wc.startDrag = (item) => { dragged = item; };
+      await js(`document.getElementById('dragChip').dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true}))`); await sleep(300);
+      check('dragging the chip starts a native drag of exactly the staged file, with an icon', !!dragged && dragged.files && dragged.files.length === 1 && dragged.files[0] === staged && dragged.icon && !dragged.icon.isEmpty(), JSON.stringify(dragged && dragged.files));
+      // a drag with nothing prepared (or a stale/forged path) must do nothing
+      const rootStat = root; wc.startDrag = (item) => { dragged = 'X'; };
+      dragged = null; await js(`window.filesApi.dragOutStart()`); await sleep(200);
+      check('the staged folder survives drags (several drops allowed)', dragged !== null && fs.existsSync(staged));
+      // a folder is staged recursively
+      await goto('remote', '/tmp'); await until(`[...document.querySelectorAll('#pane-remote tbody tr')].some(r=>r.dataset.name===${JSON.stringify(path.basename(rdir))})`);
+      await clickRow('remote', path.basename(rdir)); await js(`document.getElementById('dragPrep').click()`);
+      check('a folder can be prepared too (second preparation)', await until(`(()=>{const c=document.getElementById('dragChip');return c.draggable && /Drag me/.test(c.textContent)})()`, 60000));
+      const p2 = path.join(root, 'p2', path.basename(rdir), 'get me.dat');
+      check('the folder arrived with its contents', fs.existsSync(p2));
+      win.close(); await sleep(800);
+      check('closing the window deletes the staged files', !fs.existsSync(rootStat));
+    }
   } catch (e) { check('unexpected exception', false, e.stack); }
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
   try { fs.rmSync(rdir, { recursive: true, force: true }); fs.rmSync(ldir, { recursive: true, force: true }); } catch {}

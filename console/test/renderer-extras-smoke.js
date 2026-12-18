@@ -15,7 +15,7 @@ const files = {
     onState:(f)=>{window.__cb.state=f},onMessage:(f)=>{window.__cb.msg=f},onTyping:()=>{},onEnded:()=>{}};`),
   files: pre('files', `const E=${JSON.stringify(entries(5))}; const ls=async(p)=>({ok:true,path:'/h',parent:null,sep:'/',entries:E});
     window.filesApi={init:async()=>({ok:true,host:'H',platform:'linux',sep:'/',localHome:'/h',remoteWindows:false,jobs:[]}),localLs:ls,remoteLs:ls,localHome:async()=>({ok:true,path:'/h'}),
-    localMkdir:ls,localRename:ls,localDelete:ls,remoteMkdir:ls,remoteRename:ls,remoteDelete:ls,send:async()=>({ok:true}),receive:async()=>({ok:true}),queueList:async()=>[],cancel(){},retry(){},clearFinished(){},close(){},pathsFor:()=>[],onUpdate(){},onCleared(){}};`),
+    localMkdir:ls,localRename:ls,localDelete:ls,remoteMkdir:ls,remoteRename:ls,remoteDelete:ls,send:async()=>({ok:true}),receive:async()=>({ok:true}),queueList:async()=>[],cancel(){},retry(){},clearFinished(){},close(){},pathsFor:()=>[],onUpdate(){},onCleared(){},onDragOut(){},dragOutPrepare:async()=>({ok:true}),dragOutStart(){}};`),
 };
 app.on('window-all-closed', () => {});
 const open = async (kind, page, preload) => {
