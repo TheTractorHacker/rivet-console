@@ -112,7 +112,7 @@ This is why nobody types a password in the app: the "who are you" step happened 
 | **Chat** | A chat page opens in the remote user's browser | Not part of one-click sessions in version 1 |
 | **Reconnect and expiry** | A clear message instead of a hang; new window needs a new launch | Built |
 
-Things this app does **not** do: it is not a hidden or "background" mode (the person at the computer is not kept unaware by the app; whether they are asked or told is a MeshCentral setting for the device group), it does not run on macOS or Linux (version 1 is Windows), and it cannot copy files with Ctrl+C / Ctrl+V between computers (use drag and drop or the file manager).
+Things this app does **not** do: it is not a hidden or "background" mode (the person at the computer is not kept unaware by the app; whether they are asked or told is a MeshCentral setting for the device group), it does not run on macOS or Linux (version 1 is Windows), and a plain Ctrl+C / Ctrl+V does not copy files between computers (use drag and drop, Ctrl+Alt+Shift+V to paste files you copied on this PC, or the file manager, which can also drag files out to your desktop).
 
 ---
 

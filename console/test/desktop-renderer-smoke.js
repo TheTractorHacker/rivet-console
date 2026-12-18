@@ -12,11 +12,11 @@ const rec = (n) => (...a) => { window.__calls.push([n, ...a]); };
 window.desktopApi = { ready: async () => window.__info, onEvent: (f) => { window.__emit = f; }, reconnect: rec('reconnect'), mouse: rec('mouse'), key: rec('key'), tileAck: rec('tileAck'),
   releaseKeys: rec('releaseKeys'), ctrlAltDel: rec('cad'), refresh: rec('refresh'), setDisplay: rec('setDisplay'), setViewOnly: rec('setViewOnly'), setInputLock: rec('lock'), typeText: rec('typeText'),
   setSettings: rec('setSettings'), setFullscreen: rec('fullscreen'), cancelTransfers: rec('cancel'), clipAuto: rec('clipAuto'), clipSend: async () => { window.__calls.push(['clipSend']); return true; },
-  clipGet: async () => true, pasteType: rec('pasteType'), pasteFiles: async () => { window.__calls.push(['pasteFiles']); return true; }, clipHistory: async () => window.__hist, clipHistOp: async (a) => { window.__calls.push(['histOp', a]); if (a.op === 'clear') window.__hist = { enabled: window.__hist.enabled, items: [] }; if (a.op === 'pause') window.__hist = { enabled: !!a.on, items: window.__hist.items }; return { ok: true, ...window.__hist }; }, setScrub: rec('setScrub'), disconnect: rec('disconnect'), combo: rec('combo'), saveView: rec('saveView'),
+  clipGet: async () => true, pasteType: rec('pasteType'), pasteFiles: async () => { window.__calls.push(['pasteFiles']); return true; }, clipHistory: async () => window.__hist, clipHistOp: async (a) => { window.__calls.push(['histOp', a]); if (a.op === 'clear') window.__hist = { enabled: window.__hist.enabled, items: [] }; if (a.op === 'pause') window.__hist = { enabled: !!a.on, items: window.__hist.items }; return { ok: true, ...window.__hist }; }, setScrub: rec('setScrub'), setNotes: rec('setNotes'), exportNotes: async (t) => { window.__calls.push(['exportNotes', t]); return { ok: true }; }, disconnect: rec('disconnect'), combo: rec('combo'), saveView: rec('saveView'),
   screenshot: async (b) => { window.__calls.push(['screenshot', b.byteLength]); return window.__shot; } };
 window.__shot = { ok: true, name: 'shot.png' };
 window.__hist = { enabled: true, items: [{ id: 7, dir: 'send', chars: 42, ts: 1, preview: '<img src=x onerror=window.__pwn=1> first \u23CE second' }, { id: 8, dir: 'get', chars: 5, ts: 2, preview: 'plain' }] };
-window.__info = { scrub: { trim: true, ascii: false, invisible: true, singleLine: false, eol: 'crlf' }, history: window.__hist, name: 'LAB-PC', nodeid: 'node//x', caps: { clipboard: true, files: true }, clipAuto: true, viewOnly: false, forced: false,
+window.__info = { notesOk: true, notes: 'earlier note', scrub: { trim: true, ascii: false, invisible: true, singleLine: false, eol: 'crlf' }, history: window.__hist, name: 'LAB-PC', nodeid: 'node//x', caps: { clipboard: true, files: true }, clipAuto: true, viewOnly: false, forced: false,
   combos: [{ id: 'alt-tab', label: 'Alt+Tab', group: 'window' }, { id: 'win', label: 'Windows key', group: 'system' }, { id: 'esc', label: 'Esc', group: 'keys' }],
   view: { preset: 'sharp', quality: 75, scalePct: 100, timer: 33, type: 4, zoom: '125', swapMouse: true, reverseWheel: false } };
 `);
@@ -194,6 +194,23 @@ app.whenReady().then(async () => {
   check('Ctrl+Alt+Shift+V pastes files and is not sent to the device', after.some((c) => c[0] === 'pasteFiles') && !after.some((c) => c[0] === 'key'), after);
   await emit({ t: 'dropfail', text: 'The clipboard has no file or image to paste.' });
   check('a paste problem is shown in the window', await js(`/no file or image/.test(document.getElementById('toast').textContent)`));
+  // ---- session notes ----
+  check('the Notes menu is shown and holds the saved note, with its marker', await js(`!document.getElementById('mNotes').hidden && document.getElementById('nText').value==='earlier note' && document.getElementById('bNotes').textContent==='Notes *'`));
+  await clear(); await js(`document.getElementById('bNotes').click()`); await sleep(50);
+  check('opening Notes focuses the text box', await js(`!document.getElementById('pNotes').hidden && document.activeElement===document.getElementById('nText')`));
+  await js(`(()=>{const t=document.getElementById('nText');t.value='replaced printer driver';t.dispatchEvent(new Event('input'))})()`); await sleep(900);
+  check('typing autosaves the note once, shortly after', (await calls()).filter((c) => c[0] === 'setNotes').length === 1 && JSON.stringify(await calls()).includes('replaced printer driver'), await calls());
+  await clear(); await js(`document.getElementById('nStamp').click()`); await sleep(900);
+  { const v = await js(`document.getElementById('nText').value`); check('Add time inserts a stamp on its own line and saves', /^replaced printer driver\n\[\d{4}-\d\d-\d\d \d\d:\d\d\] $/.test(v) && (await calls()).some((c) => c[0] === 'setNotes'), v); }
+  await clear(); await js(`document.getElementById('nText').focus()`);
+  await js(`(()=>{const e=new KeyboardEvent('keydown',{code:'KeyV',key:'V',ctrlKey:true,shiftKey:true,bubbles:true,cancelable:true});window.dispatchEvent(e)})()`); await sleep(100);
+  check('Ctrl+Shift+V inside the notes box is a normal paste, not "type clipboard on the device"', !(await calls()).some((c) => c[0] === 'pasteType' || c[0] === 'key'), await calls());
+  await js(`(()=>{const e=new KeyboardEvent('keydown',{code:'KeyA',key:'a',bubbles:true,cancelable:true});window.dispatchEvent(e)})()`); await sleep(50);
+  check('typing in the notes box sends nothing to the device', !(await calls()).some((c) => c[0] === 'key'), await calls());
+  await js(`document.getElementById('nSave').click()`); await sleep(150);
+  check('Save as file hands the text to main', (await calls()).some((c) => c[0] === 'exportNotes' && /replaced printer driver/.test(c[1])));
+  await js(`document.getElementById('nText').value='<img src=x onerror=window.__pwn=1>';document.getElementById('nText').dispatchEvent(new Event('input'))`); await sleep(100);
+  check('note text is plain text: markup is not interpreted', await js(`!window.__pwn && !document.querySelector('#pNotes img')`));
   check('no script errors during the run', errs.length === 0, errs);
   fs.rmSync(preload, { force: true }); console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); app.exit(fails ? 1 : 0);
 }).catch((e) => { console.log('FAIL exception', e); app.exit(1); });

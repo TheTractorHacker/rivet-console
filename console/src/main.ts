@@ -20,6 +20,7 @@ import { setFilesAudit, getTransferQueue, anyTransferActive } from './files/host
 import { handleDesktopDrop, whenDropsQueued, dropDir, dropsInFlight } from './launch/drop';
 import type { EffectiveCapabilities } from './launch/capabilities';
 import { Prefs } from './prefs';
+import { Notes } from './notes';
 import { updateAvailability, checkNow, CheckResult } from './updates';
 mark('main script start'); log(`startup: requires took ${Date.now() - T_REQ0} ms`);
 
@@ -241,6 +242,8 @@ app.whenReady().then(async () => {
       dropDir, log,
     }, { nodeid: d.nodeid, paths: d.paths, client: d.client }),
     prefs: new Prefs(path.join(app.getPath('userData'), 'prefs.json')),
+    notes: new Notes(path.join(app.getPath('userData'), 'notes.json')),
+    pickSavePath: async (win, name) => { const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Text', extensions: ['txt'] }] }); return r.canceled || !r.filePath ? null : r.filePath; },
     onClipSync: (i) => launch?.sessionOf(i.client)?.reporter.add(i.on ? 'clipboard_sync_on' : 'clipboard_sync_off'),
   });
 

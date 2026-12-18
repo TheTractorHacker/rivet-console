@@ -30,6 +30,11 @@
         <small>The last 10 texts that went to or came from this device. Kept in memory only, never saved, and gone when this window closes. Do not leave it on for secrets you need to protect: use Clear.</small></details>
       <small data-clip="1">Text only, up to 256K characters. When on, your clipboard is sent to the device when this window gains focus or before you press Ctrl+V on it, and the device clipboard is fetched after Ctrl+C or Ctrl+X and when you leave this window. Never while view only.</small>
     </div></div>
+  <div class="menu" id="mNotes" hidden><button id="bNotes" aria-haspopup="true" aria-expanded="false" aria-controls="pNotes" title="Your private notes for this device">Notes</button>
+    <div class="pop" id="pNotes" hidden>
+      <textarea id="nText" rows="10" maxlength="20000" spellcheck="true" aria-label="Notes for this device" placeholder="What you found, what you changed, what is left to do..."></textarea>
+      <div class="row"><button id="nStamp" title="Add the current date and time">Add time</button><button id="nCopy">Copy</button><button id="nSave" title="Save the notes as a text file">Save as file...</button><button id="nClear">Clear</button><span id="nCount" aria-live="polite">0 / 20000</span></div>
+      <small>Private to you. Saved on this PC only for this device, and never sent to the device, the server or anyone else. Do not write passwords here.</small></div></div>
   <div class="menu"><button id="bKbd" aria-haspopup="true" aria-expanded="false" aria-controls="pKbd">Keyboard</button>
     <div class="pop" id="pKbd" hidden><div class="keys" id="keys"></div><small>On-screen keys. Modifier keys stay down until you click them again.</small></div></div>
   <div class="menu"><button id="bType" aria-haspopup="true" aria-expanded="false" aria-controls="pType" title="Type text on the device as keystrokes">Type text</button>

@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('filesApi', {
   cancel: (id: number | 'all') => call('files:queue:cancel', { id }),
   retry: (id: number) => call('files:queue:retry', { id }),
   clearFinished: () => call('files:queue:clear'),
+  dragOutPrepare: (paths: string[]) => call('files:dragout:prepare', { paths }),
+  dragOutStart: () => ipcRenderer.send('files:dragout:start'),
+  onDragOut: (cb: (p: unknown) => void) => ipcRenderer.on('files:dragout', (_e, p) => cb(p)),
   close: () => call('files:close'),
   /** Absolute local paths for File objects dropped from the OS (File.path no longer exists in sandboxed renderers). */
   pathsFor: (files: File[]) => Array.from(files).map((f) => { try { return webUtils.getPathForFile(f); } catch { return ''; } }).filter(Boolean),

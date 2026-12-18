@@ -202,7 +202,8 @@ function shortcut(e) {
     if (e.code === 'KeyC' && clipAllowed) { api.clipAuto(!clipOn); return true; }
     if (e.code === 'KeyV') { if (filesAllowed) api.pasteFiles(); return true; }
   }
-  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === 'KeyV') { if (e.repeat) return true; api.releaseKeys(); api.pasteType(); return true; } // the device already saw Ctrl and Shift go down: release them first or the typed text would arrive as shortcuts
+  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === 'KeyV' && document.activeElement !== $('nText')) { // in the notes box Ctrl+Shift+V is the normal paste-as-plain-text
+     if (e.repeat) return true; api.releaseKeys(); api.pasteType(); return true; } // the device already saw Ctrl and Shift go down: release them first or the typed text would arrive as shortcuts
   return false;
 }
 window.addEventListener('keydown', (e) => { if (shortcut(e)) { e.preventDefault(); e.stopPropagation(); return; } sendKey(e, true); }, true);
@@ -255,7 +256,18 @@ $('bClipGet').onclick = () => { status('Fetching device clipboard...'); api.clip
 $('cClipAuto').onchange = (e) => api.clipAuto(e.target.checked);
 clipAllowed = false; renderClipInd(); // until main says what this window may do
 
-const menus = [['bKeys', 'pKeys'], ['bClip', 'pClip'], ['bType', 'pType'], ['bKbd', 'pKbd'], ['bDet', 'pDet'], ['bSet', 'pSet'], ['bHelp', 'pHelp']];
+// ---- private session notes (saved on this PC for this device; autosaved shortly after typing stops) ----
+let noteT = null;
+const noteSave = () => { clearTimeout(noteT); noteT = null; api.setNotes($('nText').value); };
+const noteCount = () => { const n = $('nText').value.length; $('nCount').textContent = n + ' / 20000'; $('bNotes').textContent = n ? 'Notes *' : 'Notes'; };
+$('nText').addEventListener('input', () => { noteCount(); clearTimeout(noteT); noteT = setTimeout(noteSave, 600); });
+$('nText').addEventListener('blur', () => { if (noteT) noteSave(); });
+$('nStamp').onclick = () => { const t = $('nText'); const d = new Date(); const p2 = (n) => String(n).padStart(2, '0'); const s = `[${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}] `; const a = t.selectionStart; const pre = a > 0 && t.value[a - 1] !== '\n' ? '\n' : ''; t.setRangeText(pre + s, a, t.selectionEnd, 'end'); t.focus(); t.dispatchEvent(new Event('input')); };
+$('nCopy').onclick = async () => { try { await navigator.clipboard.writeText($('nText').value); toast('Notes copied to this PC\'s clipboard'); } catch { $('nText').select(); toast('Select the text and press Ctrl+C', true); } };
+$('nSave').onclick = async () => { noteSave(); const r = await api.exportNotes($('nText').value); if (r && r.ok) toast('Notes saved'); else if (r && !r.cancelled) toast((r && r.error) || 'Could not save the notes', true); };
+$('nClear').onclick = () => { if (!$('nText').value || !confirm('Clear the notes for this device?')) return; $('nText').value = ''; noteCount(); noteSave(); };
+
+const menus = [['bKeys', 'pKeys'], ['bClip', 'pClip'], ['bType', 'pType'], ['bKbd', 'pKbd'], ['bNotes', 'pNotes'], ['bDet', 'pDet'], ['bSet', 'pSet'], ['bHelp', 'pHelp']];
 function hideMenus() { for (const [b, p] of menus) { $(p).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } }
 function closeMenus() { hideMenus(); cv.focus(); }
 // After a plain toolbar button (Ctrl+Alt+Del, View only, Fullscreen...) the keyboard goes back to the remote screen. Otherwise focus stays on the
@@ -265,7 +277,7 @@ $('bar').addEventListener('click', (e) => {
   if (!b || menus.some(([id]) => id === b.id) || b.closest('.pop')) return;
   setTimeout(() => { if (!b.disabled && document.activeElement === b) cv.focus(); }, 0);
 });
-for (const [b, p] of menus) $(b).onclick = (e) => { e.stopPropagation(); const open = $(p).hidden; hideMenus(); $(p).hidden = !open; $(b).setAttribute('aria-expanded', String(open)); if (open && p === 'pDet') renderDetails(); if (open && p === 'pClip') refreshHist(); if (open && p === 'pType') $('tText').focus(); };
+for (const [b, p] of menus) $(b).onclick = (e) => { e.stopPropagation(); const open = $(p).hidden; hideMenus(); $(p).hidden = !open; $(b).setAttribute('aria-expanded', String(open)); if (open && p === 'pDet') renderDetails(); if (open && p === 'pClip') refreshHist(); if (open && p === 'pType') $('tText').focus(); if (open && p === 'pNotes') $('nText').focus(); };
 document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) hideMenus(); });
 
 // ---- settings: sent to the device and remembered per device (main stores only these validated fields) -----------------------
@@ -408,4 +420,5 @@ window.addEventListener('drop', () => { dragDepth = 0; $('drop').hidden = true; 
 
 api.ready().then((info) => {
   if (!info) return; name = String(info.name || 'Device'); setTitle(); applyCaps(info.caps); setClipMode(!!info.clipAuto); setViewOnly(!!info.viewOnly, !!info.forced); buildKeys(info.combos); applyView(info.view); scrubToUi(info.scrub); renderHist(info.history);
+  if (info.notesOk) { $('mNotes').hidden = false; $('nText').value = String(info.notes || ''); noteCount(); }
 });

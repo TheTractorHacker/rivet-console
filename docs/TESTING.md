@@ -124,3 +124,19 @@ All unverified on Windows. Automated coverage on Linux: `test/clipplus-unit.js`,
 | I11 | Copy 12 different texts, open Clipboard history | The last 10, newest first; duplicates move to the top. Send puts the entry on the device (Ctrl+V pastes it); Copy puts it on this PC |
 | I12 | Clear, then close and reopen the session | History is empty after Clear and after reopening. "Keep history" off stays off |
 | I13 | Close the window and look for `rivet-paste-*` folders under `%TEMP%` after 30 minutes | None remain |
+
+## J. Session notes and drag-out (Windows, rc.4 build)
+Unverified on Windows. Automated coverage on Linux: `test/notes-dragout-unit.js`, `test/desktop-wiring-unit.js` (NOTES), `test/desktop-renderer-smoke.js`, `test/files-ui-main.js` (drag out).
+
+| # | Step | Expect |
+|---|---|---|
+| J1 | In a remote desktop window open **Notes**, type a few lines, close the window, open the same device again | The text is back, and the button reads "Notes *" |
+| J2 | Open a different device | Its notes are separate (empty if new) |
+| J3 | In the notes box press Ctrl+Shift+V and type letters | Pastes as plain text in the box; nothing is typed on the device |
+| J4 | **Add time**, **Copy**, **Save as file...** | A stamp like `[2026-12-18 14:05]` is added; Copy works; the saved .txt opens in Notepad with normal line breaks |
+| J5 | **Clear** | Asks first, then empties the notes |
+| J6 | In the file manager select one remote file, **Drag out...**, wait for the chip, drag it to the desktop | The file lands on the desktop intact |
+| J7 | Select several files and a folder, Drag out, drag the chip into an open Explorer window | All items arrive, the folder with its contents. Record whether Explorer takes a multi-item drag |
+| J8 | Drag the chip into a browser upload page or an email draft | It attaches like a normal file |
+| J9 | Select over 1 GB and Drag out | A message points you to Receive |
+| J10 | Close the file manager, then look in `%TEMP%` for `rivet-dragout-*` | The folder is gone |
