@@ -10,7 +10,8 @@ app.whenReady().then(async () => {
   const S = 'https://localhost:4431', p = await probeCert(S);
   const c = new MeshClient(S, p.hash); await c.connect('testadmin', 'Test-Pass-123!');
   const dev = (await c.getDevices()).find((d) => d.name === 'dev-mesh' && d.online);
-  registerTerminalIpc(() => c);
+  const { Snippets } = require('../dist/snippets.js'); const snipFile = require('path').join(require('os').tmpdir(), 'term-snip-' + process.pid + '.json');
+  registerTerminalIpc(() => c, new Snippets(snipFile));
   const w = openTerminalWindow(dev, 1);
   const logs = []; w.webContents.on('console-message', (e) => logs.push(e.message || JSON.stringify(e)));
   await new Promise((r) => w.webContents.once('did-finish-load', r));
@@ -37,8 +38,25 @@ app.whenReady().then(async () => {
   await sleep(500); await waitFor(/\|Connected/, 'reconnected after shell change'); w.webContents.focus();
   await type('echo shell_$((2+3))\n'); await waitFor(/shell_5\s*\n/, 'output after shell change'); console.log('PASS choosing another shell type opens a new session');
   const sel = await w.webContents.executeJavaScript(`[...document.getElementById('shell').options].map(o=>o.value).join(',')`); console.log(sel === '1,6,8,9' ? 'PASS shell selector offers admin/user cmd and PowerShell' : 'FAIL options ' + sel);
+  // saved snippets: add through the UI, Insert does not run, Run does, multi-line is refused, delete works, list survives
+  const J = (code) => w.webContents.executeJavaScript(code);
+  await J(`document.getElementById('bSnip').click()`); await sleep(300);
+  await J(`(()=>{document.getElementById('snName').value='Echo test';document.getElementById('snText').value='echo snip_$((4*5))';document.getElementById('snAdd').click()})()`); await sleep(400);
+  console.log((await J(`document.querySelectorAll('#snips .s').length`)) === 1 && fs.existsSync(snipFile) ? 'PASS a snippet can be added and is stored' : 'FAIL snippet add');
+  await J(`document.querySelector('#snips .s button').click()`); await sleep(400); // Insert
+  const t1 = await text(); console.log(/echo snip_\$\(\(4\*5\)\)/.test(t1) && !/\nsnip_20\s*\n/.test(t1) ? 'PASS Insert puts the command at the prompt without running it' : 'FAIL insert ran or missing: ' + t1.slice(-200));
+  await type('\n'); await waitFor(/\nsnip_20\s*\n/, 'inserted command ran after Enter');
+  await J(`document.getElementById('bSnip').click()`); await sleep(300);
+  await J(`document.querySelectorAll('#snips .s button')[1].click()`); await waitFor(/\nsnip_20\s*\n[\s\S]*\nsnip_20\s*\n/, 'Run executes'); console.log('PASS Run types the command and presses Enter');
+  await J(`document.getElementById('bSnip').click()`); await sleep(300);
+  const ml = await J(`window.term.snipSave([{id:'a1',name:'Echo test',text:'echo snip_$((4*5))'},{id:'zz',name:'bad',text:'a\\nb'}]).then(r=>r.items.length)`);
+  console.log(ml === 1 ? 'PASS a multi-line snippet is refused by main' : 'FAIL multi-line accepted: ' + ml);
+  await J(`document.getElementById('bSnip').click()`); await sleep(300); if (await J(`document.getElementById('pSnip').hidden`)) await J(`document.getElementById('bSnip').click()`); await sleep(300);
+  await J(`document.querySelectorAll('#snips .s button')[2].click()`); await sleep(300);
+  console.log((await J(`document.querySelectorAll('#snips .s').length`)) === 0 && !/echo snip/.test(fs.readFileSync(snipFile, 'utf8')) ? 'PASS a snippet can be deleted' : 'FAIL delete');
+  try { fs.unlinkSync(snipFile); } catch {}
   const csp = logs.filter((l) => /Content Security Policy|Refused/i.test(l)); console.log(csp.length ? 'FAIL CSP violations: ' + csp.join(' / ') : 'PASS no CSP violations');
   const iso = await w.webContents.executeJavaScript(`typeof require + typeof process`); console.log(iso === 'undefinedundefined' ? 'PASS renderer has no node globals' : 'FAIL ' + iso);
   c.close(); app.exit(0);
 });
-setTimeout(() => { console.log('FAIL global timeout'); app.exit(2); }, 90000);
+setTimeout(() => { console.log('FAIL global timeout'); app.exit(2); }, 150000);

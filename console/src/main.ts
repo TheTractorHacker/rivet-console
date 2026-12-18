@@ -21,6 +21,7 @@ import { handleDesktopDrop, whenDropsQueued, dropDir, dropsInFlight } from './la
 import type { EffectiveCapabilities } from './launch/capabilities';
 import { Prefs } from './prefs';
 import { Notes } from './notes';
+import { Snippets } from './snippets';
 import { updateAvailability, checkNow, CheckResult } from './updates';
 mark('main script start'); log(`startup: requires took ${Date.now() - T_REQ0} ms`);
 
@@ -223,7 +224,7 @@ app.whenReady().then(async () => {
   setFilesAudit((c, ev) => launch?.sessionOf(c)?.reporter.add(ev.type, ev));
 
   // Each window resolves its own client; the direct-mode getter below only serves windows opened from the direct device list.
-  registerTerminalIpc(() => client);
+  registerTerminalIpc(() => client, new Snippets(path.join(app.getPath('userData'), 'snippets.json')));
   registerFilesIpc(ipcMain);
   registerChat(ipcMain, () => client);
   desktop = registerDesktop(ipcMain, {

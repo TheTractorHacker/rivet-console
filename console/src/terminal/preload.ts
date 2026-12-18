@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('term', {
   ack: (n: number) => ipcRenderer.send('term:ack', Number(n) || 0),
   clipWrite: (t: string) => ipcRenderer.send('term:clip-write', String(t)),
   clipRead: (): Promise<string> => ipcRenderer.invoke('term:clip-read'),
+  snipList: (): Promise<{ ok: boolean; items: { id: string; name: string; text: string }[] }> => ipcRenderer.invoke('term:snip:list'),
+  snipSave: (items: unknown) => ipcRenderer.invoke('term:snip:save', items),
   close: () => ipcRenderer.invoke('term:close'),
   onData: (cb: (b: Uint8Array) => void) => ipcRenderer.on('term:data', (_e, b) => cb(b)),
   onStatus: (cb: (s: { kind: string; text: string | null; msgid?: number }) => void) => ipcRenderer.on('term:status', (_e, s) => cb(s)),

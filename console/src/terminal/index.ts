@@ -23,7 +23,7 @@ let registered = false;
 const HIGH_WATER = 1 << 20, LOW_WATER = 256 << 10, MAX_CLIP = 1 << 20;
 const isDim = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 1000;
 
-export function registerTerminalIpc(clientGetter: () => MeshClient | null) {
+export function registerTerminalIpc(clientGetter: () => MeshClient | null, snippets?: { get(): unknown[]; set(raw: unknown): unknown[] }) {
   getClient = clientGetter;
   if (registered) return; registered = true;
   const entryOf = (e: IpcMainEvent | IpcMainInvokeEvent) => entries.get(e.sender.id);
@@ -64,6 +64,9 @@ export function registerTerminalIpc(clientGetter: () => MeshClient | null) {
   });
   ipcMain.on('term:clip-write', (e, t) => { if (entryOf(e) && typeof t === 'string' && t.length <= MAX_CLIP) clipboard.writeText(t); });
   ipcMain.handle('term:clip-read', async (e) => (entryOf(e) ? String(await clipboard.readText()).slice(0, MAX_CLIP) : ''));
+  // Saved commands (this PC only). The renderer decides when to insert or run one; main only stores the validated list.
+  ipcMain.handle('term:snip:list', (e) => (entryOf(e) && snippets ? { ok: true, items: snippets.get() } : { ok: false, items: [] }));
+  ipcMain.handle('term:snip:save', (e, raw: unknown) => (entryOf(e) && snippets ? { ok: true, items: snippets.set(raw) } : { ok: false, items: [] }));
   ipcMain.handle('term:close', (e) => { entryOf(e)?.session?.close(); return true; });
 }
 

@@ -140,3 +140,15 @@ Unverified on Windows. Automated coverage on Linux: `test/notes-dragout-unit.js`
 | J8 | Drag the chip into a browser upload page or an email draft | It attaches like a normal file |
 | J9 | Select over 1 GB and Drag out | A message points you to Receive |
 | J10 | Close the file manager, then look in `%TEMP%` for `rivet-dragout-*` | The folder is gone |
+
+## K. Terminal snippets (Windows, after rc.4)
+Automated coverage on Linux: `test/snippets-unit.js`, `test/terminal-electron-main.js`.
+
+| # | Step | Expect |
+|---|---|---|
+| K1 | Terminal > Snippets, add "Disk" = `Get-PSDrive -PSProvider FileSystem` (PowerShell), **Insert** | The text appears at the prompt, not run; Enter runs it |
+| K2 | **Run** on the same snippet | It runs at once |
+| K3 | Paste a two-line command into the Command box | It is flattened to one line (the box takes one line); nothing runs until you click |
+| K4 | Delete a snippet, close and reopen the Terminal | The deleted one stays gone, the others are still there |
+| K5 | Open a Terminal for another device | The same snippets are listed (they are yours, not per device) |
+
