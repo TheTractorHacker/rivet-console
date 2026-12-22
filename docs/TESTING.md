@@ -152,3 +152,16 @@ Automated coverage on Linux: `test/snippets-unit.js`, `test/terminal-electron-ma
 | K4 | Delete a snippet, close and reopen the Terminal | The deleted one stays gone, the others are still there |
 | K5 | Open a Terminal for another device | The same snippets are listed (they are yours, not per device) |
 
+## L. Terminal tabs (Windows, after rc.4)
+Automated coverage on Linux: `test/terminal-electron-main.js` (tabs section).
+
+| # | Step | Expect |
+|---|---|---|
+| L1 | Terminal: click **+**, then run `echo %COMPUTERNAME%` (cmd) in tab 2 and something different in tab 1 | Separate sessions; output never mixes |
+| L2 | Choose PowerShell (admin) in the selector while on tab 2 | Only tab 2 restarts as PowerShell; tab 1 is untouched and keeps its history |
+| L3 | Run `ping -t localhost` in tab 1, switch to tab 2 | Tab 1 shows a green dot while it prints; the dot clears when you return |
+| L4 | Ctrl+Shift+T, Ctrl+PageDown / Ctrl+PageUp, Ctrl+Shift+W | New tab, cycling, closing; focus goes to a remaining tab |
+| L5 | Open 8 tabs, try a 9th | A message says at most 8 |
+| L6 | Close the last tab | The window closes and the device sessions end (check `query user` / `who` on the device) |
+| L7 | Use a snippet's Run while on tab 2 | It runs in tab 2, not tab 1 |
+
