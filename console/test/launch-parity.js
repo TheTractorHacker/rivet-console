@@ -110,6 +110,8 @@ const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).dig
     const pages = async () => (await getJson(port, '/json')).filter((t) => t.type === 'page');
     const deskPage = await until(async () => (await pages()).find((p) => /desktop\.html/.test(p.url)), 60000);
     ok('one click (link only): the desktop window opens', !!deskPage);
+    // a Connect link opens no home window, and the app quits with its last session window: open it by hand so it stays up for every step
+    procs.push(start({ ud, env })); await until(async () => (await pages()).find((p) => /status\.html/.test(p.url)), 20000);
     ok('only the first-use trust prompts were shown, in order', kinds(logPrompts) === 'trust-origin,trust-mesh,trust-cert', kinds(logPrompts));
     const dc = await cdp(deskPage.webSocketDebuggerUrl);
     ok('desktop reaches Connected with direct mode OFF (the launch client is used; there is no global client)', await until(async () => /Connected/.test((await pages()).find((p) => /desktop\.html/.test(p.url)).title), 40000));
@@ -215,7 +217,7 @@ const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).dig
     const bad = await until(() => prompts(logPrompts).find((p) => p.kind === 'error'), 20000);
     ok('malformed capabilities from Core: the launch is refused with the specific message and no window opens', !!bad && bad.text === 'Rivet sent an invalid session description; ask your administrator to update Rivet.' && (await pages()).length === wins, bad && bad.text);
     // (f) the status window still fits (admin note visible, at most 3 messages, no scrolling) after several launches
-    const st = (await pages()).find((p) => /status\.html/.test(p.url)); const sc = await cdp(st.webSocketDebuggerUrl);
+    const st = await until(async () => (await pages()).find((p) => /status\.html/.test(p.url)), 20000); await sleep(1000); const sc = await cdp(st.webSocketDebuggerUrl);
     const sv = await sc.eval(`({sh: document.documentElement.scrollHeight, ih: innerHeight, msgs: document.querySelectorAll('#msgs .m').length, admin: !document.getElementById('admin').hidden, adminBottom: document.getElementById('admin').getBoundingClientRect().bottom})`); sc.close();
     ok('(f) status window: admin note visible inside the window, at most 3 messages, no overflow', sv.admin && sv.msgs >= 1 && sv.msgs <= 3 && sv.sh <= sv.ih + 1 && sv.adminBottom <= sv.ih, JSON.stringify(sv));
 

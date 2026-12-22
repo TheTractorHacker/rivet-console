@@ -67,6 +67,7 @@ let desktop: ReturnType<typeof registerDesktop> | null = null;
 let launch: LaunchManager | null = null;
 let directMode = false;
 let appReady = false;
+let quiet = false; // started by a Connect link: only the session windows are shown, no home window
 const earlyLinks: string[] = [];
 const statusLog: { text: string; level: 'info' | 'error'; ts: number }[] = [];
 
@@ -127,6 +128,14 @@ function createWindow(): BrowserWindow {
   return w;
 }
 
+/** The small "ready" window of link-only mode. Shown when the technician opens the app themselves, never for a Connect link. */
+function openStatusWindow(): Promise<void> {
+  win = createWindow();
+  win.on('closed', () => { win = null; });
+  win.setSize(460, 390); win.center();
+  return win.loadFile(page('status.html'));
+}
+
 function showDevices() {
   if (!win) return;
   win.setResizable(true); win.setSize(1000, 640); win.center();
@@ -179,7 +188,7 @@ async function doLogin(d: LoginArgs) {
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) { app.quit(); } // this process only hands its command line to the running instance and must not start anything itself
 else {
-  app.on('second-instance', (_e, argv) => { const l = linkOf(argv); if (l) handleLaunchUrl(l); else if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.on('second-instance', (_e, argv) => { const l = linkOf(argv); if (l) handleLaunchUrl(l); else if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } else if (appReady && !directMode) void openStatusWindow(); });
   app.on('open-url', (e, url) => { e.preventDefault(); handleLaunchUrl(url); }); // macOS
 }
 app.setAsDefaultProtocolClient(PROTOCOL);
@@ -212,6 +221,8 @@ app.whenReady().then(async () => {
     showNotice,
     status: pushStatus,
     log,
+    // A launch that was cancelled or failed leaves nothing on screen: do not stay running unseen.
+    onIdle: () => { if (quiet && launch && launch.activeSessions === 0 && BrowserWindow.getAllWindows().length === 0) app.quit(); },
     drain: (c, node) => new Promise<void>((resolve) => {
       // a drop that is still being enumerated has no jobs yet: wait for it to queue them, then for the queue to go idle
       void whenDropsQueued(c).then(() => {
@@ -258,20 +269,26 @@ app.whenReady().then(async () => {
   ipcMain.handle('updates:check', async () => { const r = await manualUpdateCheck(win); return { status: r.status, message: r.message }; });
   ipcMain.handle('status:get', () => ({ version: app.getVersion(), directMode, messages: statusLog.slice() }));
 
-  win = createWindow();
-  mark('window created');
-  win.once('ready-to-show', () => mark('first paint (ready-to-show)'));
-  win.webContents.once('did-finish-load', () => mark('page loaded'));
   appReady = true;
   const l0 = linkOf(process.argv); if (l0) earlyLinks.unshift(l0);
   const flushLinks = () => { for (const l of earlyLinks.splice(0)) launch!.handleLink(l); };
 
   if (!directMode) {
-    win.setSize(460, 390); win.center();
-    await win.loadFile(page('status.html'));
+    quiet = earlyLinks.length > 0;
+    if (!quiet) {
+      const shown = openStatusWindow();
+      mark('window created');
+      win!.once('ready-to-show', () => mark('first paint (ready-to-show)'));
+      win!.webContents.once('did-finish-load', () => mark('page loaded'));
+      await shown;
+    }
     flushLinks();
     return;
   }
+  win = createWindow();
+  mark('window created');
+  win.once('ready-to-show', () => mark('first paint (ready-to-show)'));
+  win.webContents.once('did-finish-load', () => mark('page loaded'));
   flushLinks();
   // Silent sign-in with the stored login token, if any.
   const saved = loadCredentials();
