@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-rc.5
 
 ### Fixed
 - **Connect opens only the remote session.** Starting the app from a Rivet link no longer shows the small "Rivet Console is ready" window behind it. Opening the app yourself (Start menu) still shows it. Errors still appear as dialogs. The app now quits when its last session window closes, and after a cancelled or failed launch.
