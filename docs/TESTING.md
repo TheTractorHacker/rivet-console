@@ -9,7 +9,7 @@ Setup: a Windows 10 or 11 test machine for the console (snapshot first) and a se
 |---|---|---|
 | A1 | Copy the installer, run it (SmartScreen: More info > Run anyway while unsigned) | No UAC prompt; per-user install |
 | A2 | Finish the wizard | Start menu and desktop shortcuts; entry in Settings > Apps |
-| A3 | Start the app | A small status window "Rivet Console is ready..." and NO sign-in screen (direct mode is off by default) |
+| A3 | Start the app yourself (not from a Connect link) | A small status window "Rivet Console is ready..." and NO sign-in screen (direct mode is off by default) |
 | A4 | Help > Open log folder | Opens `%APPDATA%\bg-console\logs`; `console.log` has a "start v0.1.0 ..." line |
 | A5 | Admin PowerShell: `New-Item HKLM:\Software\RivetConsole -Force; New-ItemProperty HKLM:\Software\RivetConsole -Name AllowDirectMode -Value 1 -PropertyType DWord -Force`, restart the app | Sign-in screen appears (log: "direct mode ON (machine policy)") |
 | A6 | Delete the value, restart | Back to the status window |

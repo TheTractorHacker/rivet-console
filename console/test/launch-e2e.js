@@ -48,8 +48,11 @@ const kinds = (f) => prompts(f).map((p) => p.kind).join();
     ok('the origin prompt shows the exact origin', (prompts(logA)[0] || { text: '' }).text.includes(core.origin));
     const allPages = await pages();
     ok('NO sign-in screen and NO device list', !allPages.some((p) => /login\.html|devices\.html/.test(p.url)), JSON.stringify(allPages.map((p) => p.url.split('/').pop())));
-    const status = allPages.find((p) => /status\.html/.test(p.url));
-    ok('only the small status window is shown for the app itself', !!status);
+    ok('a Connect link opens only the session window, not the app home window', !allPages.some((p) => /status\.html/.test(p.url)), JSON.stringify(allPages.map((p) => p.url.split('/').pop())));
+    // opening the app by hand while it runs shows the small status window
+    const byHand = start({ ud: udA, env: env(logA) }); procs.push(byHand);
+    const status = await until(async () => (await pages()).find((p) => /status\.html/.test(p.url)), 20000);
+    ok('opening the app by hand shows the small status window', !!status);
     let sc = await cdp(status.webSocketDebuggerUrl); await sleep(500);
     const txt = await sc.eval(`document.body.innerText`);
     ok('status window text: ready, launch from Rivet, version, admin note that direct mode is off', /Rivet Console is ready\./.test(txt) && /Launch sessions from Rivet\./.test(txt) && /Version \d/.test(txt) && /direct sign-in .* is off/i.test(txt), txt.replace(/\n+/g, ' | ').slice(0, 200));
@@ -135,6 +138,10 @@ const kinds = (f) => prompts(f).map((p) => p.kind).join();
     ok('untrusted origin: user is asked and declines', !!(await until(() => kinds(logB) === 'trust-origin', 40000)));
     await sleep(3000);
     ok('untrusted origin: the fake Core received NO request at all', core2.requests.length === 0, `requests=${core2.requests.length}`);
+    ok('a declined link launch leaves no process running', !!(await until(() => appB.exitCode !== null, 10000)));
+    const logE = path.join(tmp, 'promptsE.jsonl');
+    const appE = start({ ud: path.join(tmp, 'udE'), link: 'rivetconsole://connect?v=1&bad=1', env: env(logE) }); procs.push(appE);
+    ok('a bad link on a cold start shows an error, then the app exits', !!(await until(() => prompts(logE).some((p) => p.kind === 'error') && appE.exitCode !== null, 30000)), kinds(logE));
     appB.kill(); await sleep(800);
 
     }
@@ -169,6 +176,14 @@ const kinds = (f) => prompts(f).map((p) => p.kind).join();
     ok('launch session ended with session_end', await until(() => core.allEvents().some((e) => e.type === 'session_end' && core.events.length > 0)));
     ok('direct device list and a new direct session still work after the launch ended', (await dc.eval(`window.api.listDevices().then((l) => l.length)`)) >= 1 && (await dc.eval(`window.api.openDevice('terminal', ${JSON.stringify(nid)})`)).ok === true);
     dc.close(); appC.kill();
+    }
+    if (!ONLY || ONLY === 'F') {
+    // ================= F. closing the only session window of a link launch quits the app =====================================================
+    const udF = path.join(tmp, 'udF'), logF = path.join(tmp, 'promptsF.jsonl'), portF = nextPort++;
+    const appF = start({ ud: udF, port: portF, link: core.link(core.mintCode({ kind: 'terminal' })), env: env(logF) }); procs.push(appF);
+    const only = await until(async () => (await getJson(portF, '/json')).filter((t) => t.type === 'page').find((p) => /terminal\.html/.test(p.url)), 40000);
+    await sleep(2000); if (only) { const x = await cdp(only.webSocketDebuggerUrl); await x.send('Page.close'); x.close(); }
+    ok('closing the only session window of a link launch quits the app', !!only && !!(await until(() => appF.exitCode !== null, 30000)));
     }
     if (core2) await core2.close();
   } catch (e) { fails++; console.log('ERROR', e && e.stack || e); }

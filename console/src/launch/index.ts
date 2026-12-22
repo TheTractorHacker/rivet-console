@@ -39,6 +39,8 @@ export interface LaunchDeps {
   /** Visible, non-modal message for the technician (status window). */
   status(text: string, level: 'info' | 'error'): void;
   log(msg: string): void;
+  /** Nothing queued, running or waiting on a dialog any more (the app may quit if a link launch left no window). */
+  onIdle?(): void;
   now?(): number;
   /** Test override of MAX_LINKS_PER_MINUTE (never set in production code paths of a packaged app). */
   maxLinksPerMinute?: number;
@@ -97,6 +99,7 @@ export class LaunchManager {
 
   sessionOf(client: MeshClient | null | undefined): LaunchSession | undefined { return client ? this.byClient.get(client) : undefined; }
   get activeSessions(): number { return this.sessions.size; }
+  private idle() { if (!this.draining && !this.errorOpen && !this.queue.length) this.d.onIdle?.(); }
 
   /**
    * Queue a link (second launches arrive here while one is in progress). Links are processed one at a time, in order.
@@ -126,7 +129,7 @@ export class LaunchManager {
         this.busy++;
         try { await this.run(next.raw); } catch (e) { this.d.log(`launch: internal error: ${(e as Error)?.message}`); this.fail('Rivet Console could not start this session.'); } finally { this.busy--; }
       }
-    } finally { this.draining = false; }
+    } finally { this.draining = false; this.idle(); }
   }
   /** Status line always; an error dialog only if none is open (otherwise the newest message replaces the waiting one, shown once). */
   private fail(text: string) {
@@ -141,7 +144,7 @@ export class LaunchManager {
     void r.catch(() => { /* ignore */ }).then(() => {
       this.errorOpen = false;
       const p = this.pendingError; this.pendingError = undefined;
-      if (p !== undefined) this.showError(p);
+      if (p !== undefined) this.showError(p); else this.idle();
     });
   }
 

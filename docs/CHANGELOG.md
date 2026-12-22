@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- **Connect opens only the remote session.** Starting the app from a Rivet link no longer shows the small "Rivet Console is ready" window behind it. Opening the app yourself (Start menu) still shows it. Errors still appear as dialogs. The app now quits when its last session window closes, and after a cancelled or failed launch.
+
 ### Terminal tabs (Windows-unverified)
 - The Terminal window has **tabs**: each tab is its own shell session on the device (up to 8 per window). **+** or Ctrl+Shift+T opens one using the shell chosen in the selector; Ctrl+Shift+W closes the current tab; Ctrl+PageUp / Ctrl+PageDown switch. The shell selector applies to the tab you are in. A tab that gets output while hidden shows a green dot. Closing the last tab closes the window. Snippets, copy, paste and font size apply to the tab you are in.
 
