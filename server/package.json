@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "meshcentral": "https://github.com/Ylianst/MeshCentral/archive/36730aae983e54d012140b3ee262e5a14a8580db.tar.gz",
-    "ws": "8.21.1"
+    "ws": "8.23.0"
   },
   "overrides": {
     "qs": "6.17.1",
