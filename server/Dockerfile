@@ -1,7 +1,7 @@
 # Rivet Mesh server: pinned MeshCentral (see package.json / package-lock.json) with Rivet configuration. No MeshCentral code is modified.
 # Base image pinned by digest (the multi-arch index of node:22-bookworm-slim, checked 2026-12). Update it deliberately: Dependabot (docker ecosystem)
 # or by hand, then run the tests and the CI smoke test; see docs/RELEASING.md, "Updating the base image".
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 # Set by the release workflow (--build-arg VERSION=...); "dev" for a local build.
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Rivet Mesh server" \
