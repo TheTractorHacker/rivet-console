@@ -44,7 +44,7 @@ const kinds = (f) => prompts(f).map((p) => p.kind).join();
     const pages = async () => { const l = (await getJson(portA, '/json')).filter((t) => t.type === 'page'); l.forEach((p) => seenTitles.add(p.title)); return l; };
     const termPage = await until(async () => (await pages()).find((p) => /Terminal/.test(p.title)), 40000);
     ok('first launch: terminal window opened from the link', !!termPage, termPage && termPage.title);
-    ok('first launch asked: trust origin, then Mesh host, then (self-signed) certificate, in that order', kinds(logA) === 'trust-origin,trust-mesh,trust-cert', kinds(logA));
+    ok('first launch asked: trust origin, then Mesh host, then (self-signed) certificate, in that order', kinds(logA) === 'trust-origin,trust-mesh,trust-cert,trust-technician', kinds(logA));
     ok('the origin prompt shows the exact origin', (prompts(logA)[0] || { text: '' }).text.includes(core.origin));
     const allPages = await pages();
     ok('NO sign-in screen and NO device list', !allPages.some((p) => /login\.html|devices\.html/.test(p.url)), JSON.stringify(allPages.map((p) => p.url.split('/').pop())));

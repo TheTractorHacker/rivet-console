@@ -112,7 +112,7 @@ const sha256 = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).dig
     ok('one click (link only): the desktop window opens', !!deskPage);
     // a Connect link opens no home window, and the app quits with its last session window: open it by hand so it stays up for every step
     procs.push(start({ ud, env })); await until(async () => (await pages()).find((p) => /status\.html/.test(p.url)), 20000);
-    ok('only the first-use trust prompts were shown, in order', kinds(logPrompts) === 'trust-origin,trust-mesh,trust-cert', kinds(logPrompts));
+    ok('only the first-use trust prompts were shown, in order', kinds(logPrompts) === 'trust-origin,trust-mesh,trust-cert,trust-technician', kinds(logPrompts));
     const dc = await cdp(deskPage.webSocketDebuggerUrl);
     ok('desktop reaches Connected with direct mode OFF (the launch client is used; there is no global client)', await until(async () => /Connected/.test((await pages()).find((p) => /desktop\.html/.test(p.url)).title), 40000));
     ok('no sign-in screen exists in this app instance', !(await pages()).some((p) => /login\.html|devices\.html/.test(p.url)));

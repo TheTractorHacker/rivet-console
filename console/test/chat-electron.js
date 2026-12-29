@@ -45,16 +45,17 @@ app.whenReady().then(async () => {
     ok('shows "Waiting for the user to open the chat window", input disabled, Ask again visible');
 
     // find relay id: the session lives in main; reach it through the module's entries via a transcript-less path:
-    // the id is random, so discover it from the agent's openUrl reply instead.
-    const url = await new Promise((res) => { const h = (m) => { try { const j = JSON.parse(m.toString()); if (j.type === 'openUrl' && j.url) { c.ws.off('message', h); res(j.url); } } catch { /* */ } }; c.ws.on('message', h); js(`document.getElementById('ask').click()`); });
+    // the id is random, so discover it from the agent's openUrl reply instead. A server from 1.3.2 refuses the random id, so the
+    // console uses the server's own request there: its id is predictable and the agent's reply stays with the server.
+    const url = await new Promise((res) => { const h = (m) => { try { const j = JSON.parse(m.toString()); if (j.type === 'openUrl' && j.url) { c.ws.off('message', h); res(j.url); } } catch { /* */ } }; c.ws.on('message', h); js(`document.getElementById('ask').click()`); setTimeout(() => { c.ws.off('message', h); res(`${S}/messenger?id=${require('../dist/chat/session.js').messengerId(dev.id, c.userid)}`); }, 6000); });
     const id = new URL(url).searchParams.get('id'); assert(/^meshmessenger\//.test(id));
-    ok('Ask again re-sent the open request (agent replied openUrl success)');
+    ok('Ask again re-sent the open request');
 
     // end user joins
     const raw = []; let paired = false;
     const dec = decodeURIComponent(url.split('id=')[1]); // 'meshmessenger/node//H/user//r'
     const d7 = dec.split('/'); const enc = 'meshmessenger/' + encodeURIComponent(d7[1] + '/' + d7[2] + '/' + d7[3]) + '/' + encodeURIComponent(d7[4] + '/' + d7[5] + '/' + d7[6]);
-    const u = new WebSocket('wss://localhost:4431/meshrelay.ashx?id=' + enc, { rejectUnauthorized: false });
+    const u = new WebSocket('wss://localhost:4431/meshrelay.ashx?id=' + enc + '&rauth=' + require('./chat-rauth.js')(), { rejectUnauthorized: false });
     u.on('message', (d, b) => { const s = d.toString(); if (!paired && s === 'c') { paired = true; return; } raw.push(s); });
     await until(() => js(`document.getElementById('status').textContent`).then((t) => /: Connected$/.test(t)), 25000, 'connected status');
     assert.strictEqual(await js(`document.getElementById('input').disabled`), false);

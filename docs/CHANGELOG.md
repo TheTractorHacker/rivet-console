@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0-rc.6
+
+### Security
+- **Certificate pinning is now enforced.** With a self-signed or otherwise untrusted Mesh certificate, earlier versions accepted any certificate after the first check, so someone on the network path could capture the sign-in and the session. Publicly trusted certificates were not affected. Upgrade from rc.5 or earlier if your server's certificate is not publicly trusted.
+- **Server: MeshCentral 1.3.3** (was 1.3.1), which adds the missing rate limit on two-factor codes (GHSA-59w2-9p7m-r36p). `ws` and `node-forge` updated. Back up before upgrading; agents update themselves from the server.
+- **Clipboard sync stays with one device.** Copied text is sent automatically only to the first remote machine you use it with. Use Ctrl+V or **Send clipboard** for another one, so a password copied for one client does not follow you.
+- **Connect asks which technician you are**, once per computer, and again if a link signs in as someone else.
+- An image tile larger than any real screen is dropped before it is decoded.
+- **Chat with MeshCentral 1.3.2 and later:** the console now uses the server's own chat request there. Technicians need the **Chat / Notify** right. Older consoles' chat does not work against these servers, so update consoles before the server.
+- Console: Electron 45.8.2, `ws` 8.23.4, and patched versions of some libraries.
+- A download that runs far past its listed size is cut off; queued download data and tunnel frames are capped.
+- Received files are marked as coming from another computer (Windows Mark-of-the-Web), so Windows may warn when you open them.
+- Pasted screenshots are removed when the app quits.
+- A chat message can no longer forge lines in a copied transcript.
+- The sign-in, device list and status pages no longer allow inline script.
+
 ## 0.1.0-rc.5
 
 ### Fixed

@@ -43,6 +43,24 @@ export interface ClipSyncDeps {
   transform?(text: string): string;
   /** Optional: told about every text that moved (after success). In-memory history only; the text is not stored here. */
   onText?(dir: 'send' | 'get', text: string): void;
+  /** Optional: keeps text that already went to (or came from) one device from following the technician to another. See ClipOwner. */
+  scope?: { allows(hash: string): boolean; claim(hash: string): void };
+}
+
+/**
+ * Shared by all desktop windows. A clipboard text belongs to the first device it was exchanged with: it is not sent automatically to
+ * any other device (a password copied for one client must not follow the technician into the next window). Ctrl+V and "Send
+ * clipboard" are explicit and always work. Only the hash of the latest text is kept.
+ */
+export class ClipOwner {
+  private hash: string | null = null;
+  private device = '';
+  for(device: string): NonNullable<ClipSyncDeps['scope']> {
+    return {
+      allows: (h) => h !== this.hash || device === this.device,
+      claim: (h) => { if (h !== this.hash) { this.hash = h; this.device = device; } },
+    };
+  }
 }
 export interface ClipSyncTiming {
   debounceMs: number;          // focus / blur debounce
@@ -117,7 +135,7 @@ export class ClipSync {
     try { text = await this.d.readLocal(); } catch { return; }
     if (this.disposed || !text) return;
     const h = hashText(text);
-    if (h === this.synced || h === this.rejected || (h === this.failedHash && Date.now() < this.failedUntil)) { if (this.pushT) { clearTimeout(this.pushT); this.pushT = null; this.pushCand = null; } return; }
+    if (h === this.synced || h === this.rejected || this.d.scope?.allows(h) === false || (h === this.failedHash && Date.now() < this.failedUntil)) { if (this.pushT) { clearTimeout(this.pushT); this.pushT = null; this.pushCand = null; } return; }
     if (this.pushT && h === this.pushCand) return;                 // same change, timer already running
     if (this.pushT) clearTimeout(this.pushT);                      // changed again: trailing debounce, only the newest text is sent
     this.pushCand = h;
@@ -184,7 +202,7 @@ export class ClipSync {
       }
       let timer: NodeJS.Timeout | undefined;
       const limit = new Promise<void>((r) => { timer = setTimeout(() => { if (timer) this.waits.delete(timer); r(); }, this.t.pasteWaitMs); this.waits.add(timer); });
-      try { await Promise.race([this.push(false), limit]); }
+      try { await Promise.race([this.push(false, true), limit]); }
       finally { if (timer) { clearTimeout(timer); this.waits.delete(timer); } }
     })().catch(() => undefined);
   }
@@ -195,16 +213,16 @@ export class ClipSync {
   getNow(): Promise<void> { return this.pull(true).then(() => undefined); }
 
   // ---- the two directions --------------------------------------------------------------------------------------
-  private push(manual: boolean): Promise<void> {
+  private push(manual: boolean, paste = false): Promise<void> {
     this.pushPending++;
     return this.serialPush(async () => {
       this.pushGen++;
-      try { await this.pushNow(manual); }
+      try { await this.pushNow(manual, paste); }
       catch { if (!this.disposed) this.d.emit({ dir: 'send', ok: false, auto: !manual, error: 'Sending the clipboard failed.', short: 'send failed' }); }
       finally { this.pushGen++; this.pushPending--; }
     });
   }
-  private async pushNow(manual: boolean): Promise<void> {
+  private async pushNow(manual: boolean, paste: boolean): Promise<void> {
     if (this.disposed) return;
     const auto = !manual;
     let text: string;
@@ -212,6 +230,7 @@ export class ClipSync {
     if (!text) { if (manual) this.d.emit({ dir: 'send', ok: false, auto, error: 'The local clipboard has no text.', short: 'no text' }); return; }
     const h = hashText(text);
     if (!manual && h === this.synced) return;                               // already on the device, or it came from the device
+    if (!manual && !paste && this.d.scope?.allows(h) === false) return;       // it belongs to another device
     if (text.length > CLIP_MAX_CHARS) {
       if (manual || h !== this.rejected) this.d.emit({ dir: 'send', ok: false, auto, error: `Clipboard is ${text.length} characters; the limit is ${CLIP_MAX_CHARS}.`, short: 'too large' });
       this.rejected = h; return;
@@ -222,7 +241,7 @@ export class ClipSync {
     let out = text; try { out = this.d.transform ? this.d.transform(text) : text; } catch { out = text; }
     try { r = await this.d.remote.set(out); } catch { r = { ok: false, error: 'No confirmation from the device.' }; }
     if (this.disposed) return;
-    if (r.ok) { this.synced = h; if (this.failedHash === h) this.failedHash = null; try { this.d.onText?.('send', out); } catch { /* history is best effort */ } }
+    if (r.ok) { this.synced = h; this.d.scope?.claim(h); if (this.failedHash === h) this.failedHash = null; try { this.d.onText?.('send', out); } catch { /* history is best effort */ } }
     else if (auto) { this.failedHash = h; this.failedUntil = Date.now() + this.t.failBackoffMs; }   // synced is NOT touched: the text is still not on the device
     this.d.emit({ dir: 'send', ok: r.ok, auto, chars: text.length, error: r.error, short: r.ok ? undefined : 'device not answering' });
   }
@@ -265,7 +284,7 @@ export class ClipSync {
       if (why === 'blur' && now !== null && now !== EMPTY && now !== this.synced) return quiet('blocked');
     }
     await this.d.writeLocal(r.text);
-    this.synced = h;
+    this.synced = h; this.d.scope?.claim(h);
     try { this.d.onText?.('get', r.text); } catch { /* history is best effort */ }
     this.d.emit({ dir: 'get', ok: true, auto, chars: r.text.length });
     return 'wrote';

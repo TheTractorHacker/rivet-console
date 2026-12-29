@@ -74,7 +74,7 @@ False positives (user switches window within the timeout) show nothing wrong; fa
 
 ## Console download URL setting
 
-In Rivet's "Console download URL" setting put the installer link, normally `https://github.com/TheTractorHacker/rivet-mesh/releases/latest/download/Rivet-Console-Setup.exe` (points at the newest non-pre-release; before the first final release use the pre-release page, see `docs/RELEASING.md`). It is passed as `downloadUrl`. The installer is not yet code-signed, so say "Windows may show a SmartScreen warning" in your `labels.message` if you want.
+In Rivet's "Console download URL" setting put the installer link, normally `https://github.com/TheTractorHacker/rivet-console/releases/latest/download/Rivet-Console-Setup.exe` (points at the newest non-pre-release; before the first final release use the pre-release page, see `docs/RELEASING.md`). It is passed as `downloadUrl`. The installer is not yet code-signed, so say "Windows may show a SmartScreen warning" in your `labels.message` if you want.
 
 ## Accessibility
 

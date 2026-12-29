@@ -34,6 +34,7 @@ export function stageImage(data: unknown, base: string = os.tmpdir(), now: Date 
   try {
     const dir = path.join(base, PREFIX + randomBytes(8).toString('hex'));
     fs.mkdirSync(dir, { mode: 0o700 });
+    staged.set(dir, base);
     const file = path.join(dir, pasteName(kind, now));
     fs.writeFileSync(file, data, { mode: 0o600, flag: 'wx' });
     return { ok: true, file, dir };
@@ -43,6 +44,10 @@ export function stageImage(data: unknown, base: string = os.tmpdir(), now: Date 
 export function unstage(dir: string, base: string = os.tmpdir()): void {
   try { if (path.dirname(dir) === base && path.basename(dir).startsWith(PREFIX)) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ }
 }
+const staged = new Map<string, string>(); // folders made by this run -> their base
+/** Quit: nothing can still be uploading, so a pasted screenshot does not stay behind. */
+export function unstageAll(): void { for (const [dir, base] of staged) unstage(dir, base); staged.clear(); }
+process.on('exit', unstageAll);
 /** Startup sweep: staging folders older than maxAgeMs (a crash may have left one behind). */
 export function sweepStaged(base: string = os.tmpdir(), maxAgeMs = 3600_000, now = Date.now()): number {
   let n = 0;

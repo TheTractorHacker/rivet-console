@@ -7,6 +7,7 @@ import { MeshClient, MeshError } from './mesh';
 export const enum Proto { Terminal = 1, Desktop = 2, Files = 5, AdminPowerShell = 6 }
 
 const CTRL = '102938'; // in-band control channel marker
+export const MAX_FRAME = 32 << 20; // largest frame accepted from a device (a full-screen image tile is far smaller)
 
 /** Emit to listeners; a listener that throws on a malformed frame is reported on 'error-frame', never thrown into the socket handler. */
 function safeEmit(t: EventEmitter, ev: string, arg: unknown) {
@@ -57,7 +58,7 @@ export async function openTunnel(c: MeshClient, nodeid: string, protocol: number
 
   const t = new Tunnel(protocol);
   await new Promise<void>((resolve, reject) => {
-    const ws = new WebSocket(url, c.wsOptions());
+    const ws = new WebSocket(url, { ...c.wsOptions(), maxPayload: MAX_FRAME });
     t.attach(ws);
     let settled = false;
     const fail = (e: Error) => { if (!settled) { settled = true; reject(e); } };

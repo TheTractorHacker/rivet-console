@@ -1,5 +1,7 @@
 import WebSocket from 'ws';
 import * as tls from 'tls';
+import * as https from 'https';
+import * as net from 'net';
 import * as crypto from 'crypto';
 import { EventEmitter } from 'events';
 
@@ -29,6 +31,29 @@ export function probeCert(server: string): Promise<{ authorized: boolean; hash: 
     s.setTimeout(8000, () => { s.destroy(); reject(new MeshError('network', 'Timed out connecting to server')); });
     s.on('error', (e) => reject(new MeshError('network', e.message)));
   });
+}
+
+/**
+ * Agent for a server whose certificate is pinned rather than publicly trusted. The socket is handed to HTTP only after the
+ * certificate matches, so nothing (URL, cookie, credentials) is written to anyone else. `checkServerIdentity` cannot do this:
+ * Node skips it when the chain is untrusted.
+ */
+function pinnedAgent(pin: string): https.Agent {
+  const agent = new https.Agent({ keepAlive: false });
+  (agent as any).createConnection = (o: any, cb: (e: Error | null, s?: tls.TLSSocket) => void) => {
+    const host: string = o.host;
+    const s = tls.connect({ host, port: Number(o.port) || 443, servername: net.isIP(host) ? '' : host, rejectUnauthorized: false });
+    let done = false;
+    const fail = (e: Error) => { if (done) return; done = true; s.destroy(); cb(e); };
+    s.on('error', fail);
+    s.setTimeout(15000, () => fail(new Error('Timed out connecting to server')));
+    s.once('secureConnect', () => {
+      const cert = s.getPeerCertificate();
+      if (!cert?.raw || sha384(cert.raw) !== pin) return fail(new Error('Pinned certificate mismatch'));
+      done = true; s.setTimeout(0); cb(null, s);
+    });
+  };
+  return agent;
 }
 
 export class MeshClient extends EventEmitter {
@@ -83,13 +108,10 @@ export class MeshClient extends EventEmitter {
     // Credentials travel in the first WebSocket frame ("urlargs", webserver.js getWebsocketArgs), not in a header or the URL:
     // reverse proxies commonly strip custom headers such as x-meshauth, and the URL would end up in logs.
     const url = this.wsUrl('control.ashx', 'moreargs=1');
-    const pinned = !probe.authorized ? this.pinnedHash : undefined;
-    this.tlsPin = pinned;
+    this.tlsPin = !probe.authorized ? this.pinnedHash : undefined;
 
     await new Promise<void>((resolve, reject) => {
-      const opts: any = { rejectUnauthorized: !pinned };
-      if (pinned) opts.checkServerIdentity = (_h: string, cert: any) => (sha384(cert.raw) === pinned ? undefined : new Error('Pinned certificate mismatch'));
-      const ws = new WebSocket(url, opts);
+      const ws = new WebSocket(url, this.wsOptions());
       ws.on('open', () => { try { ws.send(JSON.stringify({ action: 'urlargs', args })); } catch { /* closed */ } });
       this.ws = ws;
       let done = false;
@@ -201,10 +223,7 @@ export class MeshClient extends EventEmitter {
 
   /** WebSocket options for a connection to the same server (same TLS pin policy as the control socket). */
   wsOptions(): any {
-    const pin = this.tlsPin;
-    const o: any = { rejectUnauthorized: !pin };
-    if (pin) o.checkServerIdentity = (_h: string, cert: any) => (sha384(cert.raw) === pin ? undefined : new Error('Pinned certificate mismatch'));
-    return o;
+    return this.tlsPin ? { agent: pinnedAgent(this.tlsPin) } : { rejectUnauthorized: true };
   }
 
   close() { this.ws?.close(); }

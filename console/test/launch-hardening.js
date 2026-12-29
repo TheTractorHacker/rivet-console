@@ -38,7 +38,7 @@ function rig(o = {}) {
     if (req.url.endsWith('/redeem')) { r.redeems++; if (o.redeemStatus) return { status: o.redeemStatus, headers: {}, body: '{}' }; return { status: 200, headers: {}, body: JSON.stringify(body()) }; }
     r.events.push(JSON.parse(req.body)); return { status: 200, headers: {}, body: '{}' };
   };
-  r.answers = { 'trust-origin': true, 'trust-mesh': true, 'trust-cert': true, ...(o.answers || {}) };
+  r.answers = { 'trust-origin': true, 'trust-mesh': true, 'trust-cert': true, 'trust-technician': true, ...(o.answers || {}) };
   r.lm = new LaunchManager({
     store: r.store, transport, clientInfo: { app: 'rivet-console', version: '0.1.0', platform: 'linux' }, allowDevLocalhost: !!o.dev,
     prompter: {
@@ -93,10 +93,18 @@ const allText = (r) => JSON.stringify([r.logs, r.statuses, r.notes, r.prompts.ma
     ok(`refused before any prompt or probe: mesh.server ${host}`, r.prompts.length === 0 && r.probes === 0 && r.clients.length === 0 && r.notes.length === 1);
   }
 
+  // =============== a link made by another technician ===================================================================
+  { const r = rig({}); r.lm.handleLink(mkLink()); await r.settle(); r.opened[0].w.emit('closed'); await sleep(50);
+    const origin = r.store.list()[0].origin, mine = r.store.get(origin).technician;
+    r.store.setTechnician(origin, 'user//someone-else'); r.prompts.length = 0; r.answers['trust-technician'] = false;
+    const made = r.clients.length; r.lm.handleLink(mkLink()); await r.settle();
+    ok('a different technician is called out and, when declined, never signed in', r.prompts.map((p) => p.kind).join() === 'trust-technician' && /DIFFERENT/.test(r.prompts[0].text) && r.clients.length === made && r.store.get(origin).technician === 'user//someone-else' && !!mine);
+  }
+
   // =============== 2. staged trust: host, then certificate (TOFU), cert-changed branch =======================================
   { const self = { authorized: false, hash: 'ab'.repeat(48) };
     const r = rig({ probe: self }); r.lm.handleLink(mkLink()); await r.settle();
-    ok('first launch: trust-origin, then trust-mesh (host), then trust-cert (fingerprint), in that order', r.prompts.map((p) => p.kind).join() === 'trust-origin,trust-mesh,trust-cert', r.prompts.map((p) => p.kind).join());
+    ok('first launch: trust-origin, then trust-mesh (host), then trust-cert (fingerprint), in that order', r.prompts.map((p) => p.kind).join() === 'trust-origin,trust-mesh,trust-cert,trust-technician', r.prompts.map((p) => p.kind).join());
     ok('probe happens after the host prompt only', r.probes === 1 && r.prompts[1].kind === 'trust-mesh');
     ok('fingerprint appears only in the certificate prompt', !r.prompts[1].text.includes('ab'.repeat(48)) && r.prompts[2].text.includes('ab'.repeat(48)) && r.prompts[2].text.includes('SHA-384'));
     ok('everything pinned, session opened', r.store.isMeshPinned(ORIGIN, 'mesh.example.com', '', self.hash) && r.opened.length === 1);
@@ -114,7 +122,7 @@ const allText = (r) => JSON.stringify([r.logs, r.statuses, r.notes, r.prompts.ma
     r4.opened[0].w.emit('closed'); await sleep(50);
     // publicly trusted certificate: no certificate prompt
     const r5 = rig({ probe: { authorized: true, hash: 'ab'.repeat(48) } }); r5.lm.handleLink(mkLink()); await r5.settle();
-    ok('publicly trusted certificate: no certificate prompt', r5.prompts.map((p) => p.kind).join() === 'trust-origin,trust-mesh' && r5.opened.length === 1); r5.opened[0].w.emit('closed');
+    ok('publicly trusted certificate: no certificate prompt', r5.prompts.map((p) => p.kind).join() === 'trust-origin,trust-mesh,trust-technician' && r5.opened.length === 1); r5.opened[0].w.emit('closed');
   }
 
   // =============== 3. expires_in deadline via the now() hook ===================================================================

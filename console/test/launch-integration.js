@@ -38,7 +38,7 @@ const until = async (f, ms = 8000) => { const t0 = Date.now(); while (Date.now()
   let r = await launch('valid');
   ok('first launch asks to trust the Rivet origin BEFORE sending anything', prompts[0] && prompts[0].kind === 'trust-origin' && prompts[0].text.includes(core.origin));
   ok('then asks to trust the Mesh host and domain (strings only, before any connection)', prompts[1] && prompts[1].kind === 'trust-mesh' && prompts[1].text.includes('localhost:4431') && !prompts[1].text.includes(p0.hash) && /Mesh domain: \(default\)/.test(prompts[1].text), prompts[1] && prompts[1].text.slice(0, 60));
-  ok('then, only because the self-signed cert is not publicly trusted, asks about the SHA-384 fingerprint', prompts[2] && prompts[2].kind === 'trust-cert' && prompts[2].text.includes(p0.hash) && prompts.length === 3, prompts.map((x) => x.kind).join());
+  ok('then, only because the self-signed cert is not publicly trusted, asks about the SHA-384 fingerprint', prompts[2] && prompts[2].kind === 'trust-cert' && prompts[2].text.includes(p0.hash) && prompts.length === 4 && prompts[3].kind === 'trust-technician', prompts.map((x) => x.kind).join());
   ok('exactly one session opened with the kind from Core', opened.length === 1 && opened[0].kind === 'terminal' && opened[0].node === dev.id && notes.length === 0, JSON.stringify(notes));
   ok('store pinned origin + mesh host + domain + cert', store.isMeshPinned(core.origin, 'localhost:4431', '', p0.hash));
   const s1 = opened[0];

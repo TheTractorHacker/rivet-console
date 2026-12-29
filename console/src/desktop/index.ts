@@ -3,7 +3,7 @@ import * as path from 'path';
 import { MeshClient } from '../mesh';
 import { DesktopSession, DesktopSettings, desktopRights } from './session';
 import { RemoteClipboard } from './clipboard';
-import { ClipSync } from './clipsync';
+import { ClipSync, ClipOwner } from './clipsync';
 import { ClipHistory } from './cliphistory';
 import { scrubText, sanitizeScrub, ScrubOptions, SCRUB_OFF } from './scrub';
 import { stageImage, unstage, sweepStaged } from './pastestage';
@@ -55,6 +55,7 @@ const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'nu
 
 export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
   const entries = new Map<number, Entry>(); // webContents.id -> entry
+  const clipOwner = new ClipOwner();
   const page = path.join(__dirname, '..', '..', 'renderer', 'desktop', 'desktop.html');
   const preload = path.join(__dirname, 'preload.js');
 
@@ -83,7 +84,7 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
   const emit = (e: Entry, ev: Record<string, unknown>) => { flushTiles(e); send(e, ev); };
   const hasTransfer = (e: Entry) => e.pendingDrops > 0 || [...e.xfers.values()].some((x) => x.ids.size > 0);
   const cancelAll = (e: Entry) => { e.cancelRequested = true; for (const x of [...e.xfers.values()]) for (const i of [...x.ids]) x.queue.cancel(i); };
-  const by = (ev: IpcMainEvent | IpcMainInvokeEvent) => entries.get(ev.sender.id);
+  const by = (ev: IpcMainEvent | IpcMainInvokeEvent) => (ev.senderFrame?.parent ? undefined : entries.get(ev.sender.id));
 
   async function connect(e: Entry) {
     const client = e.client ?? host.getClient(); // a launch session's window uses that session's own client
@@ -96,6 +97,7 @@ export function registerDesktop(ipc: IpcMain, host: DesktopHost) {
       readLocal: () => clipboard.readText(),
       writeLocal: (t) => clipboard.writeText(t),
       remote: e.clip,
+      scope: clipOwner.for(e.nodeid),
       emit: (ev) => { if (!e.win.isDestroyed()) emit(e, { t: 'clip', ...ev }); },
       canSet: () => !e.viewOnly,
       transform: (t) => scrubText(t, e.scrub),

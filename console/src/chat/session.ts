@@ -10,6 +10,8 @@ import { MeshClient, MeshError } from '../mesh';
 const CTRL = '102938';
 export const MAX_TEXT = 8000;           // longest chat message we send or accept
 const MAX_HISTORY = 5000;
+const ASK_DELAY_MS = 1000;            // give the refusal time to arrive before the device is asked to open a page
+const GHOST_MS = 2000;                // a silent pairing that drops this fast was never a person
 const RELAY_HOLD_MS = 15000;            // server drops an unpaired messenger relay after 15 s (meshrelay.js:~640)
 
 export type ChatState = 'idle' | 'connecting' | 'waiting' | 'connected' | 'ended';
@@ -108,15 +110,25 @@ export class ChatSession extends EventEmitter {
   /** Base path of the server URL (domain prefix such as /mydomain), no trailing slash; '' for the default domain. */
   private basePath(): string { return this.c.domainPrefix || new URL(this.c.server).pathname.replace(/\/+$/, ''); }
 
+  private bound = false; // this server ties a chat relay to the signed-in technician
+  private pairedAt = 0;
+  private peerSpoke = false;
+  private ownUserid(): string | undefined {
+    const u = this.opts.userid || (this.c as any).userid || (this.c as any).userinfo?._id;
+    return typeof u === 'string' && /^user\/[^/]*\/.+/.test(u) ? u : undefined;
+  }
+
   /** Whichever user id we can learn: option, then anything MeshClient exposes. */
   private userid(): string | undefined {
+    // MeshCentral 1.3.2+ refuses the random id of url mode (the user part must be the technician, and the device's page needs a key only
+    // the server can issue), so once a server has refused it, auto mode uses the server's own request. Those servers bind both sides.
     // SECURITY: official mode uses a predictable relay id (meshmessenger/<node>/<userid>) that the end-user side joins without
     // authentication (meshrelay.js has a TODO about binding the technician), so anyone knowing both ids could pre-join as the user.
     // 'auto' therefore always uses URL mode (random 96-bit id); official mode only when explicitly requested.
     const mode = this.opts.mode ?? 'auto';
-    if (mode !== 'official') return undefined;
-    const u = this.opts.userid || (this.c as any).userid || (this.c as any).userinfo?._id;
-    if (typeof u === 'string' && /^user\/[^/]*\/.+/.test(u)) return u;
+    if (mode !== 'official' && !(mode === 'auto' && this.bound)) return undefined;
+    const u = this.ownUserid();
+    if (u) return u;
     throw new MeshError('userid', 'Server user id unknown; cannot use the official chat request');
   }
 
@@ -142,7 +154,13 @@ export class ChatSession extends EventEmitter {
         hold = setTimeout(() => { if (this.state === 'waiting' && ws === this.ws) { try { ws.terminate(); } catch { /* gone */ } } }, RELAY_HOLD_MS + 1000);
         if (gen !== this.gen) { ws.close(); return resolve(); }
         if (this.state === 'connecting') this.setState('waiting');
-        if (!this.asked) { this.asked = true; this.request(); }
+        // A refusing server sends its close frame at once but leaves the socket half closed, so look at the state, not for 'close'.
+        const ask = () => {
+          if (gen !== this.gen || ws !== this.ws || this.asked) return;
+          if (ws.readyState === WebSocket.OPEN) { this.asked = true; this.request(); }
+          else if (this.state === 'waiting' && this.canFallBack()) { this.useServerRequest(); ws.terminate(); } // 'close' re-joins
+        };
+        if (this.canFallBack()) setTimeout(ask, ASK_DELAY_MS); else ask();
         resolve();
       });
       ws.on('message', (data, isBinary) => { if (gen === this.gen && ws === this.ws) this.onFrame(data, isBinary); });
@@ -151,7 +169,15 @@ export class ChatSession extends EventEmitter {
         clearTimeout(to); if (hold) clearTimeout(hold);
         if (gen !== this.gen || ws !== this.ws) return;
         if (!opened) return reject(new MeshError('closed', 'Chat relay refused the connection')); // dial()'s caller handles the retry
-        if (this.state === 'connected') return this.finish('peer-closed', 'The user closed the chat');
+        if (this.state === 'connected') {
+          // With the server's predictable relay id a reopened chat can pair with our own previous, half-closed socket: it drops at once.
+          if (this.bound && !this.peerSpoke && Date.now() - this.pairedAt < GHOST_MS && Date.now() < this.deadline) {
+            this.setState('waiting'); this.armDeadTimer();
+            return this.scheduleRetry(gen, 1000, 0);
+          }
+          return this.finish('peer-closed', 'The user closed the chat');
+        }
+        if (this.state === 'waiting' && !this.asked && this.canFallBack()) this.useServerRequest(); // closed before the device was asked
         if (this.state === 'waiting' && Date.now() < this.deadline) {
           // Unpaired relays are dropped after 15 s; re-join immediately (without re-asking the device).
           const backoff = Date.now() - t0 < 1000 ? 1000 : 300; // 300 ms lets the server drop the old relay entry first
@@ -160,6 +186,10 @@ export class ChatSession extends EventEmitter {
       });
     });
   }
+
+  private canFallBack(): boolean { return (this.opts.mode ?? 'auto') === 'auto' && !this.bound && !!this.ownUserid(); }
+
+  private useServerRequest(): void { this.bound = true; this.id = messengerId(this.nodeid, this.ownUserid()!); }
 
   /** Tell the device to show the chat page. Each call opens another browser tab on the device. */
   private request() {
@@ -170,7 +200,7 @@ export class ChatSession extends EventEmitter {
 
   /** Ask the device to open the chat page again (only while waiting). */
   askAgain(): boolean {
-    if (this.state !== 'waiting') return false;
+    if (this.state !== 'waiting' || !this.asked) return false; // the first request is still on its way
     this.deadline = Date.now() + (this.opts.waitMs ?? 300000);
     this.armDeadTimer();
     this.request(); this.addMessage('system', 'Asked the device to open the chat window again.');
@@ -183,6 +213,7 @@ export class ChatSession extends EventEmitter {
     if (this.state !== 'connected') {
       if (txt === 'c' || txt === 'cr') {
         if (this.deadTimer) clearTimeout(this.deadTimer);
+        this.pairedAt = Date.now(); this.peerSpoke = false;
         this.setState('connected');
         this.addMessage('system', 'The user opened the chat.');
       }
@@ -191,6 +222,7 @@ export class ChatSession extends EventEmitter {
     if (txt.charCodeAt(0) !== 123) return;
     let m: any; try { m = JSON.parse(txt); } catch { return; }
     if (!m || typeof m !== 'object') return;
+    this.peerSpoke = true;
     if (m.ctrlChannel === CTRL) {
       if (m.type === 'ping') this.rawSend(JSON.stringify({ ctrlChannel: CTRL, type: 'pong' }));
       return; // 'image' (peer avatar), 'pong': not used
@@ -243,7 +275,7 @@ export function exportTranscript(s: Pick<ChatSession, 'history' | 'deviceName' |
   const lines = [`Chat transcript - ${s.deviceName}`, `Started: ${stamp(s.startedAt)}`, s.endedAt ? `Ended: ${stamp(s.endedAt)}` : 'Ended: (in progress)', ''];
   for (const m of s.history) {
     const who = m.from === 'tech' ? tech : m.from === 'user' ? 'User' : '***';
-    lines.push(`[${stamp(m.ts)}] ${who}> ${m.text.replace(/\r?\n/g, '\n    ')}`);
+    lines.push(`[${stamp(m.ts)}] ${who}> ${m.text.replace(/\r\n|[\r\n\u2028\u2029]/g, '\n    ')}`);
   }
   return lines.join('\n') + '\n';
 }

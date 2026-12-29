@@ -31,7 +31,7 @@ const tabId = (v: unknown): number => (typeof v === 'number' && Number.isInteger
 export function registerTerminalIpc(clientGetter: () => MeshClient | null, snippets?: { get(): unknown[]; set(raw: unknown): unknown[] }) {
   getClient = clientGetter;
   if (registered) return; registered = true;
-  const entryOf = (e: IpcMainEvent | IpcMainInvokeEvent) => entries.get(e.sender.id);
+  const entryOf = (e: IpcMainEvent | IpcMainInvokeEvent) => (e.senderFrame?.parent ? undefined : entries.get(e.sender.id));
   const tabOf = (e: IpcMainEvent | IpcMainInvokeEvent, t: unknown) => entryOf(e)?.tabs.get(tabId(t));
   const stop = (tab: Tab) => { const s = tab.session; tab.session = undefined; tab.inflight = 0; tab.paused = false; if (s) { s.removeAllListeners(); s.close(); } };
 
