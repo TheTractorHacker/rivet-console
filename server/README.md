@@ -2,7 +2,7 @@
 
 A Rivet-branded, **pinned** distribution of [MeshCentral](https://github.com/Ylianst/MeshCentral). It does not modify MeshCentral: it pins an exact version, generates a validated configuration, applies Rivet branding to the web UI and the Windows agent, and ships a hardened container. Technicians connect with the [Rivet Console](../README.md); computers run the (branded) MeshAgent.
 
-MeshCentral: version **1.3.1 plus upstream commit `36730aae`** (the current `master`, two small commits after the 1.3.1 release), pinned by commit and checksum in `package.json` / `package-lock.json`. Why a commit and not the release: see *Security of the pinned dependencies*.
+MeshCentral: release **1.3.3**, pinned by version and checksum in `package.json` / `package-lock.json`. Do not run anything older than 1.3.2: it has no rate limit on two-factor codes over the WebSocket sign-in (GHSA-59w2-9p7m-r36p).
 
 ## Quick start (Docker)
 
@@ -124,14 +124,11 @@ Then restart. It listens on `127.0.0.1:4440` (plain HTTP): put it behind your TL
 
 ## Security of the pinned dependencies
 
-`npm audit --omit=dev` reports **0 known vulnerabilities** for this install. That took two steps:
-
-1. **Pin an upstream commit instead of the 1.3.1 release.** The published 1.3.1 hard-codes exact dependency versions inside `meshcentral.js` and reinstalls them at start-up if they differ, so its vulnerable dependencies (`node-forge`, `compression`, `express-handlebars`: 8 advisories, 3 of them high severity) cannot be updated from outside. Upstream's `master` has dropped that list, so the dependencies come from `package.json` and can be overridden. The commit is unmodified upstream code (a macOS installer fix and UI fixes after 1.3.1).
-2. **Override the libraries that still had advisories** (`package.json` `overrides`): `qs`, `node-forge` 1.4.3, `express-handlebars` 9.0.6, `glob` 14.0.6, `minimatch` 11.0.8.
+`npm audit --omit=dev` reports **0 known vulnerabilities** for this install (checked 2026-12-29). MeshCentral pins some libraries itself, so `package.json` `overrides` moves the ones with advisories: `qs`, `node-forge` 1.6.0, `express-handlebars` 9.0.6, `glob` 14.0.6, `minimatch`.
 
 Verified by `test/integration.js` on the real server: it starts, the login key signs a cookie in, a forged cookie is refused, the signed-in web pages render (this exercises `express-handlebars`, `glob` and `minimatch`), the branded agent settings are produced, and everything also runs from a **read-only** install directory. Not exercised: MeshCentral features outside that path (for example LDAP, SMTP, MongoDB) are untested with the overridden libraries.
 
-When MeshCentral publishes a release that contains these fixes, move the pin back to that release and drop the overrides it makes unnecessary. To move the pin: update the commit in `package.json`, run `npm install`, run the tests, and check `npm audit`.
+To move the pin: change the version in `package.json`, run `npm install`, run the tests, and check `npm audit`. **Upgrade consoles first:** chat from console rc.5 and earlier does not work against 1.3.2 or later. **Before upgrading a live server, take a backup:** agents update themselves from the server.
 
 ## Tests
 

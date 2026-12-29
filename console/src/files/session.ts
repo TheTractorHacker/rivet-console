@@ -24,15 +24,23 @@ export const MAX_BLOCK = 1 << 20;  // sanity cap on one download block (agent se
 export const CHUNK = 65536;       // upload chunk size (web client uses 65535/65536)
 export const UP_WINDOW = 8;       // uploads: chunks in flight (agent acks every chunk)
 export const DL_WINDOW = 16;      // downloads: blocks in flight (see doDownload)
+export const MAX_QUEUED_BYTES = 64 << 20; // unconsumed download data held in memory (the window asks for about 1 MiB)
+export const DL_SLACK = 16 << 20; // how far a download may run past the listed size (a log that grew) before it is cut off
 const DL_BLOCK_LAST = 0x01000001, DL_BLOCK = 0x01000000;
 
+/** Windows: tag a received file as coming from elsewhere (Mark-of-the-Web), so SmartScreen and Office treat it with care. */
+export async function markFromRemote(file: string, platform: NodeJS.Platform = process.platform): Promise<void> {
+  if (platform !== 'win32') return;
+  try { await fs.promises.writeFile(`${file}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n'); } catch { /* not NTFS */ }
+}
+
 class Inbox {
-  private q: any[] = []; private err: Error | null = null;
+  private q: any[] = []; private err: Error | null = null; private bytes = 0;
   private w: { res: (m: any) => void; rej: (e: Error) => void; timer: NodeJS.Timeout } | null = null;
-  push(m: any) { if (!this.w && this.q.length >= 4096) { this.fail(new FilesError('protocol', 'Device sent too many unsolicited frames')); return; } if (this.w) { const w = this.w; this.w = null; clearTimeout(w.timer); w.res(m); } else this.q.push(m); }
+  push(m: any) { if (!this.w && m.data) this.bytes += m.data.length; if (!this.w && (this.q.length >= 4096 || this.bytes > MAX_QUEUED_BYTES)) { this.fail(new FilesError('protocol', 'Device sent too many unsolicited frames')); return; } if (this.w) { const w = this.w; this.w = null; clearTimeout(w.timer); w.res(m); } else this.q.push(m); }
   fail(e: Error) { this.err = this.err || e; if (this.w) { const w = this.w; this.w = null; clearTimeout(w.timer); w.rej(e); } }
   next(ms: number): Promise<any> {
-    if (this.q.length) return Promise.resolve(this.q.shift());
+    if (this.q.length) { const m = this.q.shift(); this.bytes -= m.data?.length || 0; return Promise.resolve(m); }
     if (this.err) return Promise.reject(this.err);
     return new Promise((res, rej) => {
       const timer = setTimeout(() => { this.w = null; rej(new FilesError('timeout', 'Device stopped responding')); }, ms);
@@ -297,6 +305,7 @@ export class FilesSession extends EventEmitter {
         if (m.action === 'download' && m.id === id && m.sub === 'cancel') { started = false; throw new FilesError('remote', 'Download cancelled by device'); }
         if (m.action !== '__block') continue;
         const d: Buffer = m.data;
+        if (o.size !== undefined && got + d.length > o.size + DL_SLACK) throw new FilesError('verify', 'The device sent more data than the file size it listed');
         if (d.length) { await fh.write(d, 0, d.length, null); h256.update(d); h384.update(d); got += d.length; }
         o.onProgress?.(got, total || got);
         if (m.last) last = true; else this.t.sendJson({ action: 'download', sub: 'ack', id });
@@ -322,6 +331,7 @@ export class FilesSession extends EventEmitter {
       }
       if (sig?.aborted) throw new FilesError('cancelled', 'Cancelled');
       await fs.promises.rename(part, localPath);
+      await markFromRemote(localPath);
     } catch (e) { await fs.promises.rm(part, { force: true }).catch(() => undefined); throw e; }
     return res;
   }

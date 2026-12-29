@@ -9,7 +9,7 @@ document.getElementById('connect').addEventListener('click', function () {
   // navigation would happen after an await, outside the click: use a synchronous onRetry or nextLink
   // (prefetched) so Try again navigates inside the gesture. An async onRetry shows an Open button instead.
   RivetConsole.launch(mintLink(), {
-    downloadUrl: 'https://github.com/TheTractorHacker/rivet-mesh/releases/latest/download/Rivet-Console-Setup.exe',
+    downloadUrl: 'https://github.com/TheTractorHacker/rivet-console/releases/latest/download/Rivet-Console-Setup.exe',
     fallbackUrl: '/devices/front-desk/web-session',
     onRetry: mintLink,
     onOpened: function () { status.textContent = 'Opening Rivet Console...'; },

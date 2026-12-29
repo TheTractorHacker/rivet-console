@@ -51,7 +51,7 @@ Facts to know:
 
 ## The stable download link
 
-`https://github.com/TheTractorHacker/rivet-mesh/releases/latest/download/Rivet-Console-Setup.exe`
+`https://github.com/TheTractorHacker/rivet-console/releases/latest/download/Rivet-Console-Setup.exe`
 
 GitHub's "latest" **ignores pre-releases and drafts**. Until the first plain `vX.Y.Z` release exists, that link returns 404; point test installs at the pre-release page instead. Rivet stores the link in its "Console download URL" setting.
 

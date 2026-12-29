@@ -2,7 +2,7 @@
 // Everything that touches Electron windows or the network is injected, so the flow is testable.
 // Logging: origin host and step names only. Never the link, the code, the cookie or the report token.
 import { parseLink } from './link';
-import { OriginStore, Prompter, originPromptText, meshPromptText, certPromptText } from './origins';
+import { OriginStore, Prompter, originPromptText, meshPromptText, certPromptText, technicianPromptText } from './origins';
 import { redeem, RedeemError, RedeemResult, ClientInfo, sanitiseText } from './redeem';
 import { Reporter, ReportType, ReportExtra } from './report';
 import { Transport } from './http';
@@ -189,6 +189,13 @@ export class LaunchManager {
       if (!ok) { dropCookie(); d.log('launch: mesh certificate not approved'); d.status('Cancelled. Nothing was sent to the Mesh server.', 'info'); return; }
       d.store.pinCert(p.origin, certHash!);
       d.log(`launch: mesh certificate pinned ${v.mesh.host}`);
+    }
+    // 6c. Which technician this link signs in as. Sign-in fails below if the server disagrees with the account named here.
+    if (!d.store.isTechnician(p.origin, v.mesh.userid)) {
+      const changed = d.store.get(p.origin)?.technician !== undefined;
+      const ok = await d.prompter.confirm('trust-technician', technicianPromptText({ origin: p.origin, userid: v.mesh.userid, display: v.technician.display, changed }));
+      if (!ok) { dropCookie(); d.log('launch: technician not confirmed'); d.status('Cancelled. Nothing was sent to the Mesh server.', 'info'); return; }
+      d.store.setTechnician(p.origin, v.mesh.userid);
     }
     // 7. sign in with the cookie, inside the redeem-time deadline
     if (this.now() > deadline) { v.mesh.cookie = ''; return this.fail('This link took too long and has expired. Launch again from Rivet.'); }

@@ -67,5 +67,28 @@
     return parts.join(', ') + '.';
   }
 
-  return { fmtBytes, fmtRate, fmtDuration, RateMeter, zoomSize, displayLabel, swapButton, wheelDelta, summarizeSession };
+  const MAX_SIDE = 16384;
+  /** Width and height from a PNG, JPEG or WebP header, without decoding. null when they cannot be read. */
+  function imageSize(b) {
+    const u16 = (i) => (b[i] << 8) | b[i + 1], le = (i, n) => { let v = 0; for (let k = n - 1; k >= 0; k--) v = v * 256 + b[i + k]; return v; };
+    if (b.length >= 24 && b[0] === 0x89 && b[1] === 0x50) return { w: u16(16) * 65536 + u16(18), h: u16(20) * 65536 + u16(22) };
+    if (b.length >= 30 && b[0] === 0x52 && b[8] === 0x57) {
+      if (b[15] === 0x58) return { w: le(24, 3) + 1, h: le(27, 3) + 1 };                                   // VP8X
+      if (b[15] === 0x4c) { const v = le(21, 4); return { w: (v & 0x3fff) + 1, h: ((v >>> 14) & 0x3fff) + 1 }; } // VP8L
+      return { w: le(26, 2) & 0x3fff, h: le(28, 2) & 0x3fff };
+    }
+    if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+    for (let i = 2; i + 8 < b.length;) {
+      if (b[i] !== 0xff) return null;
+      const m = b[i + 1];
+      if (m === 0xff) { i++; continue; }
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: u16(i + 7), h: u16(i + 5) };
+      i += 2 + u16(i + 2);
+    }
+    return null;
+  }
+  /** A tile whose header claims more than any real screen is dropped before it is decoded. */
+  const oversizedImage = (b) => { const s = imageSize(b); return !!s && (s.w > MAX_SIDE || s.h > MAX_SIDE); };
+
+  return { imageSize, oversizedImage, fmtBytes, fmtRate, fmtDuration, RateMeter, zoomSize, displayLabel, swapButton, wheelDelta, summarizeSession };
 });

@@ -2,7 +2,7 @@
 
 **Install the app, click Connect, you're on the computer.** No second sign-in.
 
-[![Build](https://github.com/TheTractorHacker/rivet-mesh/actions/workflows/windows-build.yml/badge.svg)](https://github.com/TheTractorHacker/rivet-mesh/actions/workflows/windows-build.yml)
+[![Build](https://github.com/TheTractorHacker/rivet-console/actions/workflows/windows-build.yml/badge.svg)](https://github.com/TheTractorHacker/rivet-console/actions/workflows/windows-build.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 ![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange.svg)
 
@@ -30,7 +30,7 @@ The sign-in already happened in Rivet, so the app never asks. **Read the full ex
 **Administrators:** see [`server/README.md`](server/README.md) to run the server, then connect Rivet to it. Install the agent on each computer from your MeshCentral server (*Add Agent*).
 
 Stable download link for Rivet's "Console download URL" setting:
-`https://github.com/TheTractorHacker/rivet-mesh/releases/latest/download/Rivet-Console-Setup.exe` (points at the newest non-pre-release version).
+`https://github.com/TheTractorHacker/rivet-console/releases/latest/download/Rivet-Console-Setup.exe` (points at the newest non-pre-release version).
 
 ## What is in this repository
 

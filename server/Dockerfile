@@ -6,13 +6,13 @@ FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Rivet Mesh server" \
       org.opencontainers.image.description="Rivet-branded distribution of stock MeshCentral (pinned, unmodified) with a validated configuration and a hardened container" \
-      org.opencontainers.image.source="https://github.com/TheTractorHacker/rivet-mesh" \
+      org.opencontainers.image.source="https://github.com/TheTractorHacker/rivet-console" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.licenses="GPL-3.0-only"
 ENV NODE_ENV=production RIVET_MESH_DATA=/data
 WORKDIR /opt/rivet-mesh
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY scripts ./scripts
 COPY provisioner ./provisioner
 COPY branding ./branding

@@ -6,13 +6,14 @@ const WebSocket = require('ws');
 const { MeshClient, probeCert } = require('../dist/mesh.js');
 const { ChatSession, exportTranscript, messengerId } = require('../dist/chat/session.js');
 const S = 'https://localhost:4431';
+const rauth = require('./chat-rauth.js');
 const ok = (n, d) => console.log('PASS', n, d || '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms, what) { const t = Date.now(); while (Date.now() - t < ms) { const v = fn(); if (v) return v; await sleep(50); } throw new Error('timeout waiting for ' + what); }
 
 // End-user stand-in: joins the same relay id with NO authentication, like the page opened by the agent.
 function endUser(id) {
-  const ws = new WebSocket(`wss://localhost:4431/meshrelay.ashx?id=${id}`, { rejectUnauthorized: false });
+  const ws = new WebSocket(`wss://localhost:4431/meshrelay.ashx?id=${id}&rauth=${rauth()}`, { rejectUnauthorized: false });
   const u = { ws, frames: [], paired: false, closed: false, binary: 0 };
   ws.on('message', (d, bin) => { if (bin) { u.binary++; return; } const s = d.toString(); if (!u.paired && (s === 'c' || s === 'cr')) { u.paired = true; return; } u.frames.push(s); });
   ws.on('close', () => { u.closed = true; });

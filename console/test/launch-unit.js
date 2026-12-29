@@ -155,7 +155,7 @@ ok('sanitiseText strips controls and caps', sanitiseText('a\u0007b​c', 200) ==
   ok('publicly trusted cert ignores stored pin', s.isMeshPinned(O, 'mesh.example.com', ''));
   const s2 = new OriginStore(f); ok('persisted and reloaded', s2.isTrusted(O) && s2.get(O).meshHost === 'mesh.example.com' && typeof s2.get(O).approvedAt === 'string');
   ok('no temp files left (atomic rename)', fs.readdirSync(path.dirname(f)).every((n) => !n.endsWith('.tmp')));
-  ok('file has no secrets, only the documented fields', Object.keys(JSON.parse(fs.readFileSync(f, 'utf8')).origins[0]).every((k) => ['origin', 'meshHost', 'meshDomain', 'certPin', 'approvedAt'].includes(k)));
+  ok('file has no secrets, only the documented fields', Object.keys(JSON.parse(fs.readFileSync(f, 'utf8')).origins[0]).every((k) => ['origin', 'meshHost', 'meshDomain', 'certPin', 'technician', 'approvedAt'].includes(k)));
   fs.writeFileSync(f, '{broken'); ok('corrupt file = nothing trusted (fails closed)', !new OriginStore(f).isTrusted(O));
   fs.writeFileSync(f, JSON.stringify({ origins: [{ origin: O }, 5, null] })); ok('malformed entries ignored', !new OriginStore(f).isTrusted(O));
   s2.remove(O); ok('remove', !new OriginStore(f).isTrusted(O));
@@ -166,6 +166,9 @@ ok('sanitiseText strips controls and caps', sanitiseText('a\u0007b​c', 200) ==
   ok('mesh prompt shows origin, host, domain (strings only, no fingerprint, says nothing was contacted)', mt.detail.includes(O) && mt.detail.includes('mesh.example.com') && mt.detail.includes('dom1') && !mt.detail.includes('SHA-384') && /not contacted it yet/.test(mt.detail));
   const ct = certPromptText({ meshHost: 'mesh.example.com', fingerprint: 'ab'.repeat(48), changed: false });
   ok('certificate prompt shows host and SHA-384 fingerprint', ct.detail.includes('mesh.example.com') && ct.detail.includes('ab'.repeat(48)) && ct.detail.includes('SHA-384') && !/changed/.test(ct.message));
+  const { technicianPromptText } = require('../dist/launch/origins.js');
+  ok('technician prompt names the account', technicianPromptText({ origin: O, userid: 'user//a', display: 'Ann', changed: false }).message === 'Connect as Ann (user//a)?');
+  ok('technician prompt warns when it differs', /DIFFERENT technician/.test(technicianPromptText({ origin: O, userid: 'user//b', changed: true }).message));
   ok('certificate prompt says so when the certificate changed', /changed/.test(certPromptText({ meshHost: 'm', fingerprint: 'cd'.repeat(48), changed: true }).message));
   ok('host-changed mesh prompt says the server changed', /has changed/.test(meshPromptText({ origin: O, originUnicode: O, meshHost: 'm', meshDomain: '', changed: 'host' }).message));
   // staged pinning: host first (no cert), then cert; host change drops the cert pin, re-approving the same host keeps it

@@ -1,6 +1,6 @@
 {
   "name": "bg-console",
-  "version": "0.1.0-rc.5",
+  "version": "0.1.0-rc.6",
   "private": true,
   "description": "Technician desktop console for MeshCentral",
   "main": "dist/main.js",
@@ -20,15 +20,28 @@
     "@types/ws": "^8.18.2",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "electron": "^45.3.0",
+    "electron": "45.8.2",
     "electron-builder": "^26.18.0",
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "electron-updater": "6.8.11",
-    "ws": "^8.22.2"
+    "ws": "^8.23.4"
   },
   "author": {
     "name": "rivetitops.com"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "semver": "7.8.6",
+      "minimatch": "11.0.30"
+    },
+    "electron-updater": {
+      "semver": "7.8.6"
+    },
+    "tar": "8.2.3",
+    "@electron/universal": {
+      "minimatch": "11.0.30"
+    }
   }
 }

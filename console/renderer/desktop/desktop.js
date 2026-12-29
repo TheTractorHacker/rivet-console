@@ -84,6 +84,7 @@ function status(text, err) { const s = $('status'); s.textContent = text || ''; 
 
 // ---- drawing: tiles decode concurrently but draw strictly in arrival order -------------------------------------
 function resetCanvas(w, h) {
+  w = Math.min(w, 16384); h = Math.min(h, 16384); // the size comes from the device
   epoch++; remoteW = w; remoteH = h; cv.width = w; cv.height = h; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); layout();
 }
 const MIMES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -94,7 +95,7 @@ function drawTiles(ev) {
   perf.tiles += n; perf.bytes += ev.data.length; perf.pending += n; if (perf.pending > perf.maxPending) perf.maxPending = perf.pending;
   if (ev.ts && perf.detail && perf.transit.length < 20000) perf.transit.push(Date.now() - ev.ts);
   const ps = new Array(n); let off = 0;
-  for (let i = 0; i < n; i++) { const len = meta[i * 4 + 3]; ps[i] = createImageBitmap(new Blob([ev.data.subarray(off, off + len)], { type: MIMES[meta[i * 4 + 2]] || 'image/jpeg' })).catch(() => null); off += len; }
+  for (let i = 0; i < n; i++) { const len = meta[i * 4 + 3]; const bytes = ev.data.subarray(off, off + len); off += len; ps[i] = L.oversizedImage(bytes) ? Promise.resolve(null) : createImageBitmap(new Blob([bytes], { type: MIMES[meta[i * 4 + 2]] || 'image/jpeg' })).catch(() => null); }
   const all = Promise.all(ps); all.then(() => { perf.decodeMs += performance.now() - t0; });
   drawChain = drawChain.then(() => all).then((bmps) => {
     try {

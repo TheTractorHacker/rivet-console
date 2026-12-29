@@ -24,7 +24,7 @@ Screenshots marked **📷 CAPTURE** are screens that only exist on your own Wind
 
 You need a Linux machine with Docker, a DNS name (for example `mesh.example.com`) and a web server or proxy in front that holds your HTTPS certificate.
 
-1. Download the server bundle `rivet-mesh-server-<version>.tar.gz` from the [latest release](https://github.com/TheTractorHacker/rivet-mesh/releases) and unpack it.
+1. Download the server bundle `rivet-mesh-server-<version>.tar.gz` from the [latest release](https://github.com/TheTractorHacker/rivet-console/releases) and unpack it.
 2. In a terminal:
    ```
    cd server
@@ -69,7 +69,7 @@ If it never appears, check that the computer can reach `https://mesh.example.com
 2. Enter: **Server** `https://mesh.example.com`, the **login key** from Part 1, and the account template `rivet-{user_id}`.
 3. Turn on **Use Rivet Console (desktop app)**.
 4. Set **Public base URL** to the address people use to reach Rivet (https, no path).
-5. Optional: **Console download URL**. Use the [releases page](https://github.com/TheTractorHacker/rivet-mesh/releases) until a full (non-pre-release) version exists.
+5. Optional: **Console download URL**. Use the [releases page](https://github.com/TheTractorHacker/rivet-console/releases) until a full (non-pre-release) version exists.
 6. Create one Mesh account for each technician, named `rivet-<their Rivet user id>`: `./scripts/create-account.sh rivet-12` (the script gives it a random password nobody knows; Rivet signs people in with short-lived logins, never a password). An automatic way for Rivet to do this is being built.
 
 📷 **CAPTURE** `docs/images/04-rivet-settings.png`: the Rivet settings screen once it exists.
@@ -78,7 +78,7 @@ If it never appears, check that the computer can reach `https://mesh.example.com
 
 ## Part 4. Install the app on the technician's Windows PC (about 5 minutes)
 
-1. Download `Rivet-Console-Setup.exe` from the [releases page](https://github.com/TheTractorHacker/rivet-mesh/releases) (use the **Assets** list).
+1. Download `Rivet-Console-Setup.exe` from the [releases page](https://github.com/TheTractorHacker/rivet-console/releases) (use the **Assets** list).
 2. Double-click it. Windows may show **Windows protected your PC** because the installer is not code-signed yet. Click **More info**, then **Run anyway**.
 
    📷 **CAPTURE** `docs/images/05-smartscreen.png`: the SmartScreen warning (and the second screen after *More info*).

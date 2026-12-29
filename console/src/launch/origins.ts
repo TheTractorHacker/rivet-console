@@ -9,7 +9,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-export interface TrustedOrigin { origin: string; meshHost?: string; meshDomain?: string; certPin?: string; approvedAt: string }
+export interface TrustedOrigin { origin: string; meshHost?: string; meshDomain?: string; certPin?: string; technician?: string; approvedAt: string }
 
 export class OriginStore {
   private cache: TrustedOrigin[] | null = null;
@@ -24,6 +24,7 @@ export class OriginStore {
         origin: o.origin, approvedAt: o.approvedAt,
         ...(typeof o.meshHost === 'string' ? { meshHost: o.meshHost } : {}), ...(typeof o.meshDomain === 'string' ? { meshDomain: o.meshDomain } : {}),
         ...(typeof o.certPin === 'string' ? { certPin: o.certPin } : {}),
+        ...(typeof o.technician === 'string' ? { technician: o.technician } : {}),
       }));
     } catch { /* missing or corrupt: nothing is trusted */ }
     return (this.cache = list);
@@ -72,10 +73,14 @@ export class OriginStore {
   }
   /** Step (b)+(c) together: the user approved this Mesh host and domain (and certificate, if it is not publicly trusted). */
   pinMesh(origin: string, meshHost: string, meshDomain: string, certPin?: string): void {
-    const list = this.load().map((o) => (o.origin === origin ? { origin, approvedAt: o.approvedAt, meshHost, meshDomain, ...(certPin ? { certPin } : {}) } : o));
+    const keepTech = (o: TrustedOrigin) => (o.meshHost === meshHost && o.meshDomain === meshDomain && o.technician ? { technician: o.technician } : {});
+    const list = this.load().map((o) => (o.origin === origin ? { origin, approvedAt: o.approvedAt, meshHost, meshDomain, ...(certPin ? { certPin } : {}), ...keepTech(o) } : o));
     if (!list.some((o) => o.origin === origin)) list.push({ origin, approvedAt: new Date().toISOString(), meshHost, meshDomain, ...(certPin ? { certPin } : {}) });
     this.save(list);
   }
+  /** The Mesh account last confirmed for this origin on this computer. Forgotten when the Mesh server changes. */
+  isTechnician(origin: string, userid: string): boolean { return this.get(origin)?.technician === userid; }
+  setTechnician(origin: string, userid: string): void { this.save(this.load().map((o) => (o.origin === origin ? { ...o, technician: userid } : o))); }
   remove(origin: string): void { this.save(this.load().filter((o) => o.origin !== origin)); }
 }
 
@@ -108,6 +113,20 @@ export function meshPromptText(i: MeshPromptInfo): { message: string; detail: st
     ].filter((x) => x !== null).join('\n'),
   };
 }
+/**
+ * A link carries no proof of who opens it: it signs in as the technician who created it. So the account is confirmed once, and
+ * again whenever it differs (someone else's link would land this person in that technician's session).
+ */
+export function technicianPromptText(i: { origin: string; userid: string; display?: string; changed: boolean }): { message: string; detail: string } {
+  const who = i.display ? `${i.display} (${i.userid})` : i.userid;
+  return {
+    message: i.changed ? 'This link signs in as a DIFFERENT technician. Connect anyway?' : `Connect as ${who}?`,
+    detail: [
+      `Rivet site: ${i.origin}`, `Technician account: ${who}`,
+      '', 'Only continue if this is you. A link made by someone else opens their session, on a device they chose.',
+    ].join('\n'),
+  };
+}
 /** Step (c) text: only shown after the host was approved and the console had to look at the certificate. */
 export function certPromptText(i: { meshHost: string; fingerprint: string; changed: boolean }): { message: string; detail: string } {
   return {
@@ -121,9 +140,9 @@ export function certPromptText(i: { meshHost: string; fingerprint: string; chang
   };
 }
 
-export type PromptKind = 'trust-origin' | 'trust-mesh' | 'trust-cert' | 'info' | 'error';
+export type PromptKind = 'trust-origin' | 'trust-mesh' | 'trust-cert' | 'trust-technician' | 'info' | 'error';
 export interface Prompter {
-  confirm(kind: 'trust-origin' | 'trust-mesh' | 'trust-cert', t: { message: string; detail: string }): Promise<boolean>;
+  confirm(kind: 'trust-origin' | 'trust-mesh' | 'trust-cert' | 'trust-technician', t: { message: string; detail: string }): Promise<boolean>;
   /** Shows a message. The promise resolves when the user has dismissed it (so callers can keep at most one open). */
   notify(kind: 'info' | 'error', text: string): Promise<void>;
 }

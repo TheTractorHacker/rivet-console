@@ -51,6 +51,10 @@ a link on the device. Use official mode only on trusted networks or when the Cha
 Domains: relay and messenger URLs are built from the server URL's path prefix (`https://host/<domain>` gives `/<domain>/meshrelay.ashx` and
 `/<domain>/messenger`); the default domain has no prefix.
 
+### Servers from 1.3.2
+
+MeshCentral 1.3.2 and later only pair a device chat when the technician's side is the user named in the relay id and the device's page carries a server-issued `rauth`. Url mode has neither, so the server refuses it. In **auto** mode the console sees the refusal (a close frame right after joining, before the device is asked) and switches to the server's own request. That needs the **Chat / Notify** right on the device group. The predictable id is no longer a risk there, because the server checks both sides.
+
 ## 3. Frames after pairing (all TEXT JSON; unlike agent tunnels, no binary frames)
 
 Defined by `messenger.handlebars` `processMessage` (`:410-440`) and the senders (`:263-264`, `:813-823`):

@@ -14,14 +14,14 @@
     "node": ">=20"
   },
   "dependencies": {
-    "meshcentral": "https://github.com/Ylianst/MeshCentral/archive/36730aae983e54d012140b3ee262e5a14a8580db.tar.gz",
-    "ws": "8.21.1"
+    "meshcentral": "1.3.3",
+    "ws": "8.23.2"
   },
   "overrides": {
     "qs": "6.17.1",
-    "node-forge": "1.4.3",
+    "node-forge": "1.6.0",
     "express-handlebars": "9.0.6",
     "glob": "14.0.6",
-    "minimatch": "11.0.8"
+    "minimatch": "11.0.30"
   }
 }

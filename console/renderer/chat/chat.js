@@ -32,7 +32,7 @@ function addMessage(m) {
   el.appendChild(document.createTextNode(m.text));
   if (kind !== 'system') { const t = document.createElement('span'); t.className = 't'; t.textContent = fmt(m.ts); el.appendChild(t); }
   const stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 40;
-  list.appendChild(el); if (stick || kind === 'tech') toBottom(); else if (kind === 'user') $('jump').hidden = false;
+  list.appendChild(el); while (list.childElementCount > 2000) list.firstElementChild.remove(); if (stick || kind === 'tech') toBottom(); else if (kind === 'user') $('jump').hidden = false;
   if (kind === 'user' && !document.hasFocus()) { unread++; paintTitle(); }
 }
 function submit() {
