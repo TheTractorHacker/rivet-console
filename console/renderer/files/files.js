@@ -6,7 +6,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const DND = 'application/x-bgfiles';
 
 const fmtSize = (n) => { if (!n) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + ' ' + u[i]; };
-const fmtDate = (ms) => (ms ? new Date(ms).toLocaleString() : '');
+const fmtDate = (ms) => (ms ? new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '');
 const setStatus = (t, err) => { const s = $('status'); s.textContent = t || ''; s.className = err ? 'err' : ''; };
 
 // ---- modal (confirm/prompt without window.confirm) -------------------------------------------------------------
@@ -68,6 +68,7 @@ function makePane(root, kind, label) {
     tr.draggable = true; tr.dataset.name = e.name;
     const c0 = el('td'); c0.append(el('span', 'ic', e.type === 'drive' ? '⛁' : e.type === 'dir' ? '▸' : '·'), document.createTextNode(e.name)); c0.title = e.name;
     tr.append(c0, el('td', 'num', e.type === 'file' ? fmtSize(e.size) : e.type === 'drive' && e.size ? fmtSize(e.size) : ''), el('td', '', fmtDate(e.mtime)), el('td', '', e.mode || '-'), el('td', '', e.owner || '-'));
+    for (const td of tr.cells) if (td !== c0) td.title = td.textContent; // narrow columns: the full value on hover
     return tr;
   };
   const spacer = (h) => { const tr = el('tr', 'sp'), td = el('td'); td.colSpan = 5; td.style.cssText = `height:${h}px;padding:0;border:0`; tr.append(td); return tr; };

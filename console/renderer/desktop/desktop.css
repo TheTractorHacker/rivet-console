@@ -8,7 +8,7 @@ button:hover{background:#2a323d}button[aria-pressed=true]{background:#3b82f6;bor
 button:disabled{color:#6b7280;cursor:default}
 .menu{position:relative}
 .pop{position:absolute;top:100%;left:0;margin-top:4px;min-width:260px;padding:10px;background:#1c2128;border:1px solid #2c323b;border-radius:8px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px #0008}
-.pop[hidden]{display:none}.pop label{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pop[hidden]{display:none}.pop label{display:flex;gap:8px;align-items:center;justify-content:space-between}.pop label:has(>input[type=checkbox]){justify-content:flex-start}
 .pop small{color:#9aa4b2}
 .keys{display:flex;flex-wrap:wrap;gap:4px;max-width:300px}.keys button{padding:4px 8px}
 #status{margin-left:auto;color:#9aa4b2;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
