@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Library updates: `ws` 8.23.4, `glob` 14.0.9 and `ua-parser-js` 1.0.42 in the server (including the `ws` that MeshCentral uses), `js-yaml` 4.3.3 in the console.
+- Library updates: `ws` 8.23.4, `glob` 14.0.9 and `ua-parser-js` 1.0.42 in the server (including the `ws` that MeshCentral uses; `express-ws` stays on the 7.x line, at 7.5.16), `js-yaml` 4.3.3 in the console.
 
 ## 0.1.0-rc.6
 

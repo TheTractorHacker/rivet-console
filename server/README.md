@@ -124,7 +124,7 @@ Then restart. It listens on `127.0.0.1:4440` (plain HTTP): put it behind your TL
 
 ## Security of the pinned dependencies
 
-`npm audit --omit=dev` reports **3 moderate findings** for this install (checked 2027-01-01), all from `glob` as used by `express-handlebars`; there is no high or critical one. MeshCentral pins some libraries itself, so `package.json` `overrides` moves the ones with advisories: `ws`, `qs`, `node-forge` 1.6.0, `express-handlebars` 9.0.6, `glob`, `minimatch`, `ua-parser-js`. `ws` is also a direct dependency, and the two versions must stay equal.
+`npm audit --omit=dev` reports **3 moderate findings** for this install (checked 2027-01-01), all from `glob` as used by `express-handlebars`; there is no high or critical one. MeshCentral pins some libraries itself, so `package.json` `overrides` moves the ones with advisories: `ws`, `qs`, `node-forge` 1.6.0, `express-handlebars` 9.0.6, `glob`, `minimatch`, `ua-parser-js`. `ws` is also a direct dependency, and the two versions must stay equal. `express-ws` is deliberately kept on the 7.x line of `ws` (7.5.16): MeshCentral's web routes expect text frames as strings, which `ws` 8 does not give them, so moving it breaks web SSH input and garbles non-ASCII agent messages. `test/ws-routes.test.js` checks this.
 
 Verified by `test/integration.js` on the real server: it starts, the login key signs a cookie in, a forged cookie is refused, the signed-in web pages render (this exercises `express-handlebars`, `glob` and `minimatch`), the branded agent settings are produced, and everything also runs from a **read-only** install directory. Not exercised: MeshCentral features outside that path (for example LDAP, SMTP, MongoDB) are untested with the overridden libraries.
 
