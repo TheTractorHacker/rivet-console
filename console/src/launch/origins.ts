@@ -123,7 +123,7 @@ export function technicianPromptText(i: { origin: string; userid: string; displa
   const account = rest.length ? rest.join('/') + (domain ? `, domain ${domain}` : '') : i.userid;
   const who = i.display ? `${i.display} (${account})` : account;
   return {
-    message: i.changed ? 'This link signs in as a DIFFERENT technician. Connect anyway?' : `Connect as ${i.display || account}?`,
+    message: i.changed ? 'This link signs in as a DIFFERENT technician. Connect anyway?' : `Connect as ${who}?`,
     detail: [
       `Rivet site: ${i.origin}`, `Technician account: ${who}`,
       '', 'Only continue if this is you. A link made by someone else opens their session, on a device they chose.',
