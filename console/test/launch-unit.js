@@ -167,7 +167,10 @@ ok('sanitiseText strips controls and caps', sanitiseText('a\u0007b​c', 200) ==
   const ct = certPromptText({ meshHost: 'mesh.example.com', fingerprint: 'ab'.repeat(48), changed: false });
   ok('certificate prompt shows host and SHA-384 fingerprint', ct.detail.includes('mesh.example.com') && ct.detail.includes('ab'.repeat(48)) && ct.detail.includes('SHA-384') && !/changed/.test(ct.message));
   const { technicianPromptText } = require('../dist/launch/origins.js');
-  ok('technician prompt names the account', technicianPromptText({ origin: O, userid: 'user//a', display: 'Ann', changed: false }).message === 'Connect as Ann (user//a)?');
+  ok('technician prompt names the account', technicianPromptText({ origin: O, userid: 'user//a', display: 'Ann', changed: false }).message === 'Connect as Ann (a)?');
+  ok('a display name cannot pass for another account in the title', technicianPromptText({ origin: O, userid: 'user//mallory', display: 'Bob Smith (bsmith)', changed: false }).message.endsWith('(mallory)?'));
+  ok('technician prompt keeps the account name visible, without the raw id', (({ detail }) => detail.includes('Technician account: Ann (a)') && !detail.includes('user//'))(technicianPromptText({ origin: O, userid: 'user//a', display: 'Ann', changed: false })));
+  ok('technician prompt names a non-default domain', technicianPromptText({ origin: O, userid: 'user/acme/a', changed: false }).message === 'Connect as a, domain acme?');
   ok('technician prompt warns when it differs', /DIFFERENT technician/.test(technicianPromptText({ origin: O, userid: 'user//b', changed: true }).message));
   ok('certificate prompt says so when the certificate changed', /changed/.test(certPromptText({ meshHost: 'm', fingerprint: 'cd'.repeat(48), changed: true }).message));
   ok('host-changed mesh prompt says the server changed', /has changed/.test(meshPromptText({ origin: O, originUnicode: O, meshHost: 'm', meshDomain: '', changed: 'host' }).message));

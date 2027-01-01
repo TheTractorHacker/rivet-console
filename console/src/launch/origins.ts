@@ -118,7 +118,10 @@ export function meshPromptText(i: MeshPromptInfo): { message: string; detail: st
  * again whenever it differs (someone else's link would land this person in that technician's session).
  */
 export function technicianPromptText(i: { origin: string; userid: string; display?: string; changed: boolean }): { message: string; detail: string } {
-  const who = i.display ? `${i.display} (${i.userid})` : i.userid;
+  // Mesh userid is "user/<domain>/<name>". Show the account name (and a non-default domain), not the raw id.
+  const [, domain, ...rest] = i.userid.split('/');
+  const account = rest.length ? rest.join('/') + (domain ? `, domain ${domain}` : '') : i.userid;
+  const who = i.display ? `${i.display} (${account})` : account;
   return {
     message: i.changed ? 'This link signs in as a DIFFERENT technician. Connect anyway?' : `Connect as ${who}?`,
     detail: [
