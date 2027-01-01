@@ -124,7 +124,7 @@ Then restart. It listens on `127.0.0.1:4440` (plain HTTP): put it behind your TL
 
 ## Security of the pinned dependencies
 
-`npm audit --omit=dev` reports **0 known vulnerabilities** for this install (checked 2026-12-29). MeshCentral pins some libraries itself, so `package.json` `overrides` moves the ones with advisories: `qs`, `node-forge` 1.6.0, `express-handlebars` 9.0.6, `glob` 14.0.6, `minimatch`.
+`npm audit --omit=dev` reports **3 moderate findings** for this install (checked 2027-01-01), all from `glob` as used by `express-handlebars`; there is no high or critical one. MeshCentral pins some libraries itself, so `package.json` `overrides` moves the ones with advisories: `ws`, `qs`, `node-forge` 1.6.0, `express-handlebars` 9.0.6, `glob`, `minimatch`, `ua-parser-js`. `ws` is also a direct dependency, and the two versions must stay equal.
 
 Verified by `test/integration.js` on the real server: it starts, the login key signs a cookie in, a forged cookie is refused, the signed-in web pages render (this exercises `express-handlebars`, `glob` and `minimatch`), the branded agent settings are produced, and everything also runs from a **read-only** install directory. Not exercised: MeshCentral features outside that path (for example LDAP, SMTP, MongoDB) are untested with the overridden libraries.
 
